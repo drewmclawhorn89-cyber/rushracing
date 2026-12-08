@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "RacingUserProfile": {
+      "title": "RacingUserProfile",
+      "description": "Private owner-isolated Apex Rush Racing cloud save storing driver progression, credits, wins, unlocked cars, customizations, and preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 400 },
+        "coins": { "type": "number" },
+        "xp": { "type": "number" },
+        "wins": { "type": "number" },
+        "unlockedCars": { "type": "array" },
+        "custom": { "type": "object" },
+        "selectedCar": { "type": "string", "maxLength": 24 },
+        "selectedTrack": { "type": "string", "enum": ["city", "desert", "mountain", "coast"], "maxLength": 16 },
+        "onlineName": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "displayName", "email", "photoURL",
+        "coins", "xp", "wins", "unlockedCars", "custom",
+        "selectedCar", "selectedTrack", "onlineName", "createdAt", "updatedAt"
+      ]
+    },
+    "TrackRecord": {
+      "title": "TrackRecord",
+      "description": "PII-free public best lap record per circuit submitted by verified drivers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "trackId": { "type": "string", "enum": ["city", "desert", "mountain", "coast"], "maxLength": 16 },
+        "driverName": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "carName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "mode": { "type": "string", "enum": ["Race", "Time Trial", "Online"], "maxLength": 16 },
+        "time": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "trackId", "driverName", "carName", "mode", "time", "createdAt", "updatedAt"]
+    },
+    "PublicDriver": {
+      "title": "PublicDriver",
+      "description": "PII-free public driver card for friend discovery, Friend Code lookup, and live room presence.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "driverName": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "friendCode": { "type": "string", "pattern": "^[A-Z0-9]{6}$", "maxLength": 6 },
+        "photoURL": { "type": "string", "maxLength": 400 },
+        "selectedCar": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "activeRoomCode": { "type": "string", "maxLength": 6 },
+        "activeTrack": { "type": "string", "enum": ["city", "desert", "mountain", "coast"], "maxLength": 16 },
+        "status": { "type": "string", "enum": ["online", "lobby", "racing", "offline"], "maxLength": 12 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "driverName", "friendCode", "photoURL",
+        "selectedCar", "activeRoomCode", "activeTrack", "status",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Two-way friend connection request and accepted friendship record keyed deterministically by sorted UIDs.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "toUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "fromPhoto": { "type": "string", "maxLength": 400 },
+        "toPhoto": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "accepted"], "maxLength": 12 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "fromName", "toName", "fromPhoto", "toPhoto", "status", "createdAt", "updatedAt"]
+    },
+    "RaceInvite": {
+      "title": "RaceInvite",
+      "description": "Direct friend-only multiplayer room invite keyed by senderUid_recipientUid.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "toUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "friendPairId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 260 },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "roomCode": { "type": "string", "pattern": "^[A-Z0-9]{4,6}$", "maxLength": 6 },
+        "trackId": { "type": "string", "enum": ["city", "desert", "mountain", "coast"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "friendPairId", "fromName", "roomCode", "trackId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/RacingUserProfile" },
+      "description": "Private owner-isolated driver save profile (credits, wins, unlocked cars, livery/parts customizations)."
+    },
+    "/trackRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/TrackRecord" },
+      "description": "Public PII-free global track leaderboard lap records."
+    },
+    "/publicDrivers/{driverId}": {
+      "schema": { "$ref": "#/entities/PublicDriver" },
+      "description": "Public PII-free driver cards for friend search, Friend Code lookup, and live room presence."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Participant-only friend requests and accepted friendships."
+    },
+    "/raceInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RaceInvite" },
+      "description": "Friend-only room invites for joining each other's online race lobbies."
+    }
+  }
+}

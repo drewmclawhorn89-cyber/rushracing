@@ -1,0 +1,314 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isCallerPairId(pairId, uid) {
+      return isValidPairId(pairId)
+        && (pairId.matches('^' + uid + '_.*') || pairId.matches('.*_' + uid + '$'));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTrack(trackId) {
+      return trackId is string && trackId.size() >= 1 && trackId.size() <= 16
+        && trackId in ['city', 'desert', 'mountain', 'coast'];
+    }
+
+    function isValidMode(mode) {
+      return mode is string && mode.size() >= 1 && mode.size() <= 16
+        && mode in ['Race', 'Time Trial', 'Online'];
+    }
+
+    function isValidDriverStatus(st) {
+      return st is string && st.size() >= 1 && st.size() <= 12
+        && st in ['online', 'lobby', 'racing', 'offline'];
+    }
+
+    function isValidStringList(list, maxLen) {
+      return list is list
+        && list.size() <= maxLen
+        && (list.size() == 0 || (list[0] is string && list[0].size() >= 1 && list[0].size() <= 24));
+    }
+
+    function isValidRacingUserProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email', 'photoURL',
+          'coins', 'xp', 'wins', 'unlockedCars', 'custom',
+          'selectedCar', 'selectedTrack', 'onlineName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'photoURL',
+          'coins', 'xp', 'wins', 'unlockedCars', 'custom',
+          'selectedCar', 'selectedTrack', 'onlineName',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.email is string && data.email.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 400
+        && data.coins is number && data.coins >= 0 && data.coins <= 100000000
+        && data.xp is number && data.xp >= 0 && data.xp <= 100000000
+        && data.wins is number && data.wins >= 0 && data.wins <= 1000000
+        && isValidStringList(data.unlockedCars, 12)
+        && data.custom is map && data.custom.keys().size() <= 12
+        && data.selectedCar is string && data.selectedCar.size() >= 1 && data.selectedCar.size() <= 24
+        && isValidTrack(data.selectedTrack)
+        && data.onlineName is string && data.onlineName.size() >= 1 && data.onlineName.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrackRecord(data) {
+      return data.keys().hasAll([
+          'userId', 'trackId', 'driverName', 'carName', 'mode', 'time', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'trackId', 'driverName', 'carName', 'mode', 'time', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidTrack(data.trackId)
+        && data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 16
+        && data.carName is string && data.carName.size() >= 1 && data.carName.size() <= 40
+        && isValidMode(data.mode)
+        && data.time is number && data.time > 0 && data.time <= 36000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicDriver(data) {
+      return data.keys().hasAll([
+          'ownerId', 'driverName', 'friendCode', 'photoURL',
+          'selectedCar', 'activeRoomCode', 'activeTrack', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'driverName', 'friendCode', 'photoURL',
+          'selectedCar', 'activeRoomCode', 'activeTrack', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 16
+        && data.friendCode is string && data.friendCode.size() == 6 && data.friendCode.matches('^[A-Z0-9]{6}$')
+        && data.photoURL is string && data.photoURL.size() <= 400
+        && data.selectedCar is string && data.selectedCar.size() >= 1 && data.selectedCar.size() <= 24
+        && data.activeRoomCode is string && data.activeRoomCode.size() <= 6
+        && (data.activeRoomCode == '' || data.activeRoomCode.matches('^[A-Z0-9]{4,6}$'))
+        && isValidTrack(data.activeTrack)
+        && isValidDriverStatus(data.status)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll([
+          'fromUid', 'toUid', 'fromName', 'toName', 'fromPhoto', 'toPhoto', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid', 'toUid', 'fromName', 'toName', 'fromPhoto', 'toPhoto', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 16
+        && data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 16
+        && data.fromPhoto is string && data.fromPhoto.size() <= 400
+        && data.toPhoto is string && data.toPhoto.size() <= 400
+        && data.status is string && data.status in ['pending', 'accepted']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRaceInvite(data) {
+      return data.keys().hasAll([
+          'fromUid', 'toUid', 'friendPairId', 'fromName', 'roomCode', 'trackId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid', 'toUid', 'friendPairId', 'fromName', 'roomCode', 'trackId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && isValidPairId(data.friendPairId)
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 16
+        && data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 6 && data.roomCode.matches('^[A-Z0-9]{4,6}$')
+        && isValidTrack(data.trackId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function areAcceptedFriends(pairId, uidA, uidB) {
+      return exists(/databases/$(database)/documents/friendRequests/$(pairId))
+        && get(/databases/$(database)/documents/friendRequests/$(pairId)).data.status == 'accepted'
+        && ((get(/databases/$(database)/documents/friendRequests/$(pairId)).data.fromUid == uidA
+             && get(/databases/$(database)/documents/friendRequests/$(pairId)).data.toUid == uidB)
+            || (get(/databases/$(database)/documents/friendRequests/$(pairId)).data.fromUid == uidB
+                && get(/databases/$(database)/documents/friendRequests/$(pairId)).data.toUid == uidA));
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidRacingUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidRacingUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoURL', 'coins', 'xp', 'wins',
+          'unlockedCars', 'custom', 'selectedCar', 'selectedTrack',
+          'onlineName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /trackRecords/{recordId} {
+      allow get: if isValidId(recordId) && isVerifiedSignedIn();
+      allow list: if isVerifiedSignedIn() && resource.data.userId is string;
+      allow create: if isValidId(recordId)
+        && isVerifiedSignedIn()
+        && isValidTrackRecord(incoming())
+        && recordId == incoming().trackId + '_' + request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(recordId)
+        && isVerifiedSignedIn()
+        && existing().userId == request.auth.uid
+        && isValidTrackRecord(incoming())
+        && recordId == incoming().trackId + '_' + request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().trackId == existing().trackId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'driverName', 'carName', 'mode', 'time', 'updatedAt'
+        ]);
+      allow delete: if isValidId(recordId) && isVerifiedSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /publicDrivers/{driverId} {
+      allow get: if isValidId(driverId) && isVerifiedSignedIn();
+      allow list: if isVerifiedSignedIn() && resource.data.ownerId is string;
+      allow create: if isValidId(driverId)
+        && isOwner(driverId)
+        && isValidPublicDriver(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(driverId)
+        && isOwner(driverId)
+        && isValidPublicDriver(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().friendCode == existing().friendCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'driverName', 'photoURL', 'selectedCar', 'activeRoomCode', 'activeTrack', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(driverId) && isOwner(driverId);
+    }
+
+    match /friendRequests/{requestId} {
+      allow get: if isValidPairId(requestId) && isVerifiedSignedIn()
+        && (
+          (resource == null && isCallerPairId(requestId, request.auth.uid))
+          || (resource != null && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid))
+        );
+      allow list: if isVerifiedSignedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isValidPairId(requestId)
+        && isVerifiedSignedIn()
+        && isValidFriendRequest(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'pending'
+        && (requestId == incoming().fromUid + '_' + incoming().toUid || requestId == incoming().toUid + '_' + incoming().fromUid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/publicDrivers/$(incoming().toUid));
+      allow update: if isValidPairId(requestId)
+        && isVerifiedSignedIn()
+        && isValidFriendRequest(incoming())
+        && existing().status == 'pending'
+        && existing().toUid == request.auth.uid
+        && incoming().status == 'accepted'
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().fromName == existing().fromName
+        && incoming().fromPhoto == existing().fromPhoto
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'toName', 'toPhoto', 'updatedAt']);
+      allow delete: if isValidPairId(requestId) && isVerifiedSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    match /raceInvites/{inviteId} {
+      allow get: if isValidPairId(inviteId) && isVerifiedSignedIn()
+        && (
+          (resource == null && isCallerPairId(inviteId, request.auth.uid))
+          || (resource != null && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid))
+        );
+      allow list: if isVerifiedSignedIn()
+        && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
+      allow create: if isValidPairId(inviteId)
+        && isVerifiedSignedIn()
+        && isValidRaceInvite(incoming())
+        && incoming().fromUid == request.auth.uid
+        && inviteId == incoming().fromUid + '_' + incoming().toUid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && areAcceptedFriends(incoming().friendPairId, incoming().fromUid, incoming().toUid);
+      allow update: if isValidPairId(inviteId)
+        && isVerifiedSignedIn()
+        && isValidRaceInvite(incoming())
+        && existing().fromUid == request.auth.uid
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().friendPairId == existing().friendPairId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fromName', 'roomCode', 'trackId', 'updatedAt'])
+        && areAcceptedFriends(incoming().friendPairId, incoming().fromUid, incoming().toUid);
+      allow delete: if isValidPairId(inviteId) && isVerifiedSignedIn()
+        && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Apex Rush Racing",
+  "description": "3D open-world multiplayer city roleplay game with character creator, drivable vehicles, buyable & decoratable houses, 8 jobs, chat, friends, and Firebase cloud sync.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
