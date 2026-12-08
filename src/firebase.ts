@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User
 } from 'firebase/auth';
@@ -125,17 +126,43 @@ const VALID_MODES = new Set(['Race', 'Time Trial', 'Online']);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+const POPUP_BLOCKED_CODES = new Set([
+  'auth/popup-blocked',
+  'auth/popup-closed-by-user',
+  'auth/cancelled-popup-request',
+  'auth/operation-not-supported-in-this-environment'
+]);
+
 export async function signInWithGoogle(): Promise<User | null> {
   try {
     const result = await signInWithPopup(auth, googleProvider);
     return result.user;
   } catch (error) {
     const code = (error as { code?: string })?.code || '';
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      return null;
+    if (!POPUP_BLOCKED_CODES.has(code)) {
+      throw humanizeAuthError(error);
     }
-    throw error;
+    // Embedded previews and some browsers block popups entirely: retry as a
+    // full-page redirect. onAuthStateChanged picks the session up on return.
+    try {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    } catch (redirectError) {
+      throw humanizeAuthError(redirectError);
+    }
   }
+}
+
+function humanizeAuthError(error: unknown): Error {
+  const code = (error as { code?: string })?.code || '';
+  if (code === 'auth/unauthorized-domain') {
+    return new Error('This preview address is not yet allowed by the game\'s Google sign-in settings. Add it to the authorized domains in your Firebase console, then try again.');
+  }
+  if (code === 'auth/network-request-failed') {
+    return new Error('Could not reach Google. Check your connection and try again.');
+  }
+  const message = (error as { message?: string })?.message || '';
+  return new Error(message || 'Google Sign-In failed. Please try again.');
 }
 
 export async function signOutGoogle(): Promise<void> {
