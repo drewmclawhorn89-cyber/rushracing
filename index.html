@@ -2290,7 +2290,6 @@
         <div class="seg-row lb-track-tabs" id="lb-track-tabs"></div>
         <div class="seg-row lb-scope-tabs" id="lb-scope-tabs">
           <button class="seg-btn active" data-scope="local">My Records</button>
-          <button class="seg-btn" data-scope="online">Online Rivals</button>
           <button class="seg-btn" data-scope="global">Global (Google)</button>
         </div>
       </div>
@@ -2626,7 +2625,6 @@
   <script type="module">
     import { RealLifeRenderer, buildTrackWorldData, clamp, damp } from '/src/photoEngine.ts';
     import { OnlineRoom, generateRoomCode, normalizeRoomCode, isOnlineConfigured, fetchPublicRooms } from '/src/online.ts';
-    import { fetchTopTrackRecords, submitTrackRecord, GAME_TRACKS, isLeaderboardConfigured } from '/src/leaderboard.ts';
     import {
       signInWithGoogle,
       signOutGoogle,
@@ -3606,17 +3604,6 @@
           time: lapTime,
           driverName: saveData.onlineName || currentAuthUser.displayName || 'Driver'
         }).catch((err) => console.warn('Global record submit failed:', err));
-      }
-      if (isLeaderboardConfigured()) {
-        const trackName = TRACKS.find(t => t.id === tid)?.name;
-        if (GAME_TRACKS.includes(trackName)) {
-          const playerName = (saveData.onlineName || currentAuthUser?.displayName || 'Driver').trim().slice(0, 20) || 'Driver';
-          submitTrackRecord({
-            playerName,
-            trackName,
-            timeMs: Math.round(lapTime * 1000)
-          }).catch((err) => console.warn('Online record submit failed:', err));
-        }
       }
     }
 
@@ -5009,60 +4996,6 @@
 
       const thead = document.getElementById('lb-thead');
       const tbody = document.getElementById('lb-tbody');
-
-      if (activeLeaderboardScope === 'online') {
-        thead.innerHTML = `
-          <tr>
-            <th>Rank</th>
-            <th>Driver</th>
-            <th>Best Lap</th>
-            <th>Date</th>
-          </tr>
-        `;
-        if (!isLeaderboardConfigured()) {
-          tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-muted); text-align:center; padding:28px;">Online leaderboard is not connected right now.</td></tr>`;
-          return;
-        }
-        const trackName = TRACKS.find(t => t.id === trackId)?.name;
-        if (!GAME_TRACKS.includes(trackName)) {
-          tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-muted); text-align:center; padding:28px;">Unknown track.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-muted); text-align:center; padding:28px;">Loading online records...</td></tr>`;
-        try {
-          const records = await fetchTopTrackRecords(trackName, 10);
-          if (activeLeaderboardTrack !== trackId || activeLeaderboardScope !== 'online') return;
-          if (!records.length) {
-            tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-muted); text-align:center; padding:28px;">No online lap times recorded yet on this circuit. Set the first one!</td></tr>`;
-            return;
-          }
-          tbody.innerHTML = '';
-          records.forEach((r, i) => {
-            const tr = document.createElement('tr');
-            const tdRank = document.createElement('td');
-            tdRank.className = 'tabular';
-            tdRank.style.fontWeight = '700';
-            tdRank.textContent = `#${i + 1}`;
-            const tdDriver = document.createElement('td');
-            tdDriver.style.fontWeight = '600';
-            tdDriver.textContent = r.player_name;
-            const tdTime = document.createElement('td');
-            tdTime.className = 'tabular';
-            tdTime.style.color = 'var(--accent)';
-            tdTime.style.fontWeight = '700';
-            tdTime.textContent = formatTime(r.time_ms / 1000);
-            const tdDate = document.createElement('td');
-            tdDate.className = 'tabular';
-            tdDate.style.color = 'var(--text-muted)';
-            tdDate.textContent = new Date(r.created_at).toLocaleDateString();
-            tr.append(tdRank, tdDriver, tdTime, tdDate);
-            tbody.appendChild(tr);
-          });
-        } catch {
-          tbody.innerHTML = `<tr><td colspan="4" style="color:#f87171; text-align:center; padding:28px;">Could not load online records right now.</td></tr>`;
-        }
-        return;
-      }
 
       if (activeLeaderboardScope === 'global') {
         thead.innerHTML = `
