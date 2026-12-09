@@ -304,6 +304,49 @@
       color: var(--text-muted);
     }
 
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: min(360px, 100%);
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-solid);
+    }
+
+    .auth-form input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .auth-form input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.16);
+    }
+
+    .auth-form-title {
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 800;
+      font-size: 1.02rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .auth-form-error {
+      font-size: 0.78rem;
+      color: #f87171;
+      line-height: 1.4;
+    }
+
     .menu-body {
       display: flex;
       align-items: flex-end;
@@ -2291,7 +2334,7 @@
         <div class="seg-row lb-scope-tabs" id="lb-scope-tabs">
           <button class="seg-btn active" data-scope="local">My Records</button>
           <button class="seg-btn" data-scope="online">Online Rivals</button>
-          <button class="seg-btn" data-scope="global">Global (Google)</button>
+          <button class="seg-btn" data-scope="global">Global (Signed In)</button>
         </div>
       </div>
 
@@ -2322,9 +2365,9 @@
       </div>
 
       <div id="friends-auth-gate" class="section-block" style="max-width:680px; display:none;">
-        <div class="section-label">Google Driver Account Required</div>
+        <div class="section-label">Driver Account Required</div>
         <p style="font-size:0.88rem; color:var(--text-muted); line-height:1.5;">
-          Sign in with Google to unlock your permanent 6-character Friend Code, add racing friends, see when friends are in lobbies or races, and invite each other straight into multiplayer rooms.
+          Sign in with email to unlock your permanent 6-character Friend Code, add racing friends, see when friends are in lobbies or races, and invite each other straight into multiplayer rooms.
         </p>
         <div id="friends-signin-slot" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;"></div>
       </div>
@@ -2430,7 +2473,7 @@
           <div class="section-label">Driver Account &amp; Save Data</div>
           <div id="settings-auth-box" style="display:flex; flex-direction:column; gap:10px;"></div>
           <p style="font-size:0.82rem; color:var(--text-muted);">
-            Progress, unlocked cars, customizations, and track records save locally and sync automatically to your Google account when signed in.
+            Progress, unlocked cars, customizations, and track records save locally and sync automatically to your email account when signed in.
           </p>
           <div id="reset-confirm-row" style="display:flex; gap:10px; align-items:center;">
             <button id="btn-reset-save" class="btn-danger" style="padding:10px 16px; border-radius:6px; font-weight:700;">Reset Progress</button>
@@ -2628,7 +2671,8 @@
     import { OnlineRoom, generateRoomCode, normalizeRoomCode, isOnlineConfigured, fetchPublicRooms } from '/src/online.ts';
     import { fetchTopTrackRecords, submitTrackRecord, GAME_TRACKS, isLeaderboardConfigured } from '/src/leaderboard.ts';
     import {
-      signInWithGoogle,
+      signInWithEmail,
+      signUpWithEmail,
       signOutGoogle,
       subscribeAuth,
       loadUserCloudSave,
@@ -4568,24 +4612,100 @@
       renderAuthUI();
     }
 
-    const GOOGLE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.1-4.8 9.1-7.3 0-.5 0-.9-.1-1.3H12z"/></svg>';
+    const EMAIL_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm8 7.2L4.8 6.6a.6.6 0 0 0-.8.55V7l7.6 5.9a.68.68 0 0 0 .8 0L20 7v-.05a.6.6 0 0 0-.8-.55L12 12.2zM4.6 8.9 12 14.7l7.4-5.8V18H4.6V8.9z"/></svg>';
 
-    async function handleGoogleSignIn() {
+    let authFormMode = 'signin'; // 'signin' | 'signup'
+    const authFormValues = { email: '', password: '' };
+
+    function makeAuthForm() {
+      const wrap = document.createElement('div');
+      wrap.className = 'auth-form';
+
+      const title = document.createElement('div');
+      title.className = 'auth-form-title';
+      title.textContent = authFormMode === 'signin' ? 'Sign In' : 'Create Account';
+
+      const email = document.createElement('input');
+      email.type = 'email';
+      email.placeholder = 'Email';
+      email.autocomplete = 'email';
+      email.value = authFormValues.email;
+      email.maxLength = 120;
+
+      const pass = document.createElement('input');
+      pass.type = 'password';
+      pass.placeholder = 'Password (min 6 characters)';
+      pass.autocomplete = authFormMode === 'signin' ? 'current-password' : 'new-password';
+      pass.value = authFormValues.password;
+      pass.maxLength = 72;
+
+      const submit = document.createElement('button');
+      submit.className = 'auth-btn';
+      submit.disabled = authBusy;
+      submit.style.justifyContent = 'center';
+      submit.textContent = authBusy ? 'Please wait...' : (authFormMode === 'signin' ? 'Sign In' : 'Create Account');
+
+      const err = document.createElement('div');
+      err.className = 'auth-form-error';
+      if (authErrorMsg) err.textContent = authErrorMsg;
+
+      const toggle = document.createElement('button');
+      toggle.className = 'btn-sm';
+      toggle.style.fontSize = '0.76rem';
+      toggle.textContent = authFormMode === 'signin'
+        ? 'No account? Create one'
+        : 'Already have an account? Sign in';
+      toggle.onclick = (e) => {
+        e.preventDefault();
+        authFormMode = authFormMode === 'signin' ? 'signup' : 'signin';
+        authErrorMsg = '';
+        rerenderAuthForms();
+      };
+
+      const doSubmit = () => {
+        authFormValues.email = email.value.trim();
+        authFormValues.password = pass.value;
+        handleEmailSubmit();
+      };
+      submit.onclick = doSubmit;
+      [email, pass].forEach(inp => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSubmit(); }));
+
+      wrap.append(title, email, pass, submit, toggle, err);
+      return wrap;
+    }
+
+    function rerenderAuthForms() {
+      renderAuthUI();
+    }
+
+    async function handleEmailSubmit() {
       if (authBusy) return;
+      const email = authFormValues.email;
+      const password = authFormValues.password;
+      if (!email || !password) {
+        authErrorMsg = 'Enter your email and a password first.';
+        rerenderAuthForms();
+        return;
+      }
       authBusy = true;
       authErrorMsg = '';
-      renderAuthUI();
+      rerenderAuthForms();
       try {
-        await signInWithGoogle();
+        if (authFormMode === 'signin') {
+          await signInWithEmail(email, password);
+        } else {
+          await signUpWithEmail(email, password);
+        }
+        authFormValues.password = '';
       } catch (err) {
-        authErrorMsg = err?.message || 'Google Sign-In failed.';
+        authErrorMsg = err?.message || 'Sign-in failed. Please try again.';
       } finally {
         authBusy = false;
-        renderAuthUI();
+        rerenderAuthForms();
       }
     }
 
-    async function handleGoogleSignOut() {
+    async function handleSignOut() {
       if (authBusy) return;
       authBusy = true;
       authErrorMsg = '';
@@ -4632,22 +4752,10 @@
           outBtn.className = 'btn-sm';
           outBtn.disabled = authBusy;
           outBtn.textContent = authBusy ? '...' : 'Sign Out';
-          outBtn.onclick = handleGoogleSignOut;
+          outBtn.onclick = handleSignOut;
           menuSlot.append(chip, outBtn);
         } else {
-          const inBtn = document.createElement('button');
-          inBtn.className = 'auth-btn';
-          inBtn.disabled = authBusy;
-          inBtn.innerHTML = `${GOOGLE_ICON_SVG}<span>${authBusy ? 'Signing in...' : 'Sign in with Google'}</span>`;
-          inBtn.onclick = handleGoogleSignIn;
-          menuSlot.appendChild(inBtn);
-          if (authErrorMsg) {
-            const errEl = document.createElement('span');
-            errEl.style.fontSize = '0.76rem';
-            errEl.style.color = '#f87171';
-            errEl.textContent = authErrorMsg;
-            menuSlot.appendChild(errEl);
-          }
+          menuSlot.appendChild(makeAuthForm());
         }
       }
 
@@ -4665,19 +4773,23 @@
           const right = document.createElement('span');
           right.style.color = 'var(--emerald)';
           right.style.fontWeight = '700';
-          right.textContent = 'Google Synced';
+          right.textContent = 'Account Synced';
           onlineBanner.append(left, right);
         } else {
           const msg = document.createElement('span');
-          msg.textContent = 'Optional: sign in with Google to use your profile & save global records';
+          msg.textContent = 'Optional: sign in with email to use your profile & save global records';
           const btn = document.createElement('button');
           btn.className = 'btn-sm';
           btn.disabled = authBusy;
-          btn.innerHTML = `${GOOGLE_ICON_SVG} Sign In`;
+          btn.textContent = 'Sign In';
           btn.style.display = 'inline-flex';
           btn.style.alignItems = 'center';
           btn.style.gap = '6px';
-          btn.onclick = handleGoogleSignIn;
+          btn.onclick = () => {
+            authFormMode = 'signin';
+            authErrorMsg = '';
+            showScreen('settings');
+          };
           onlineBanner.append(msg, btn);
         }
       }
@@ -4698,7 +4810,7 @@
           const meta = document.createElement('div');
           const n = document.createElement('div');
           n.style.fontWeight = '700';
-          n.textContent = currentAuthUser.displayName || 'Google Driver';
+          n.textContent = currentAuthUser.displayName || 'Driver Account';
           const e = document.createElement('div');
           e.style.fontSize = '0.78rem';
           e.style.color = 'var(--text-muted)';
@@ -4712,29 +4824,12 @@
           outBtn.className = 'btn-back';
           outBtn.disabled = authBusy;
           outBtn.textContent = 'Sign Out';
-          outBtn.onclick = handleGoogleSignOut;
+          outBtn.onclick = handleSignOut;
           actions.appendChild(outBtn);
           row.append(info, actions);
           setAuthBox.appendChild(row);
         } else {
-          const row = document.createElement('div');
-          row.style.display = 'flex';
-          row.style.alignItems = 'center';
-          row.style.gap = '10px';
-          const inBtn = document.createElement('button');
-          inBtn.className = 'auth-btn';
-          inBtn.disabled = authBusy;
-          inBtn.innerHTML = `${GOOGLE_ICON_SVG}<span>${authBusy ? 'Signing in...' : 'Sign in with Google'}</span>`;
-          inBtn.onclick = handleGoogleSignIn;
-          row.appendChild(inBtn);
-          if (authErrorMsg) {
-            const err = document.createElement('span');
-            err.style.fontSize = '0.8rem';
-            err.style.color = '#f87171';
-            err.textContent = authErrorMsg;
-            row.appendChild(err);
-          }
-          setAuthBox.appendChild(row);
+          setAuthBox.appendChild(makeAuthForm());
         }
       }
     }
@@ -5324,11 +5419,15 @@
           wrap.style.alignItems = 'center';
           wrap.style.gap = '12px';
           const msg = document.createElement('span');
-          msg.textContent = 'Sign in with Google to view global driver lap records and submit your best laps.';
+          msg.textContent = 'Sign in with email to view global driver lap records and submit your best laps.';
           const btn = document.createElement('button');
           btn.className = 'auth-btn';
-          btn.innerHTML = `${GOOGLE_ICON_SVG}<span>Sign in with Google</span>`;
-          btn.onclick = handleGoogleSignIn;
+          btn.textContent = 'Sign in with Email';
+          btn.onclick = () => {
+            authFormMode = 'signin';
+            authErrorMsg = '';
+            showScreen('settings');
+          };
           wrap.append(msg, btn);
           td.appendChild(wrap);
           tr.appendChild(td);
@@ -5489,7 +5588,7 @@
       }
       const low = msg.toLowerCase();
       if (low.includes('permission_denied') || low.includes('insufficient permissions')) {
-        return 'Permission error — please sign out and sign back in with Google, then try again.';
+        return 'Permission error — please sign out and sign back in, then try again.';
       }
       if (low.includes('offline') || low.includes('network') || low.includes('unavailable')) {
         return 'Connection unavailable — check your internet connection and retry.';
@@ -5511,7 +5610,7 @@
     }
 
     function syncDriverPresence(explicitStatus = null) {
-      if (!currentAuthUser || !currentAuthUser.emailVerified) return;
+      if (!currentAuthUser) return;
       const room = game.online.room;
       const roomCode = room ? room.code : '';
       const status = explicitStatus || (roomCode ? ((game.screen === 'race' || game.screen === 'pause') ? 'racing' : 'lobby') : 'online');
@@ -5578,7 +5677,7 @@
     }
 
     async function refreshSocialState() {
-      if (!currentAuthUser || !currentAuthUser.emailVerified) {
+      if (!currentAuthUser) {
         socialState.friends = [];
         socialState.incomingRequests = [];
         socialState.outgoingRequests = [];
@@ -5735,12 +5834,7 @@
         gate.style.display = 'flex';
         grid.style.display = 'none';
         signSlot.innerHTML = '';
-        const inBtn = document.createElement('button');
-        inBtn.className = 'auth-btn';
-        inBtn.disabled = authBusy;
-        inBtn.innerHTML = `${GOOGLE_ICON_SVG}<span>${authBusy ? 'Signing in...' : 'Sign in with Google'}</span>`;
-        inBtn.onclick = handleGoogleSignIn;
-        signSlot.appendChild(inBtn);
+        signSlot.appendChild(makeAuthForm());
         return;
       }
 
@@ -6848,7 +6942,7 @@
       requestAnimationFrame(tick);
     }
 
-    // Subscribe to Google Sign-In state & Cloud Save
+    // Subscribe to Sign-In state & Cloud Save
     subscribeAuth(async (user) => {
       if (socialState.unsub) {
         socialState.unsub();
@@ -6894,7 +6988,7 @@
         } catch (err) {
           console.warn('Cloud save load/sync warning:', err);
         }
-        if (user.emailVerified) {
+        if (user) {
           const roomCode = game.online.room ? game.online.room.code : '';
           await upsertPublicDriver(user, {
             driverName: getMyDriverName(),

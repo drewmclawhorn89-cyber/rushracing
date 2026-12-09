@@ -1,10 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
-  GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
+  signInWithEmailAndPassword,
   signOut,
   type User
 } from 'firebase/auth';
@@ -123,46 +122,46 @@ export type GlobalTrackRecord = {
 const VALID_TRACKS = new Set(['city', 'desert', 'mountain', 'coast']);
 const VALID_MODES = new Set(['Race', 'Time Trial', 'Online']);
 
-const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-const POPUP_BLOCKED_CODES = new Set([
-  'auth/popup-blocked',
-  'auth/popup-closed-by-user',
-  'auth/cancelled-popup-request',
-  'auth/operation-not-supported-in-this-environment'
-]);
-
-export async function signInWithGoogle(): Promise<User | null> {
+export async function signInWithEmail(email: string, password: string): Promise<User> {
   try {
-    const result = await signInWithPopup(auth, googleProvider);
+    const result = await signInWithEmailAndPassword(auth, email, password);
     return result.user;
   } catch (error) {
-    const code = (error as { code?: string })?.code || '';
-    if (!POPUP_BLOCKED_CODES.has(code)) {
-      throw humanizeAuthError(error);
-    }
-    // Embedded previews and some browsers block popups entirely: retry as a
-    // full-page redirect. onAuthStateChanged picks the session up on return.
-    try {
-      await signInWithRedirect(auth, googleProvider);
-      return null;
-    } catch (redirectError) {
-      throw humanizeAuthError(redirectError);
-    }
+    throw humanizeAuthError(error);
+  }
+}
+
+export async function signUpWithEmail(email: string, password: string): Promise<User> {
+  try {
+    const result = await createUserWithEmailAndPassword(auth, email, password);
+    return result.user;
+  } catch (error) {
+    throw humanizeAuthError(error);
   }
 }
 
 function humanizeAuthError(error: unknown): Error {
   const code = (error as { code?: string })?.code || '';
-  if (code === 'auth/unauthorized-domain') {
-    return new Error('This preview address is not yet allowed by the game\'s Google sign-in settings. Add it to the authorized domains in your Firebase console, then try again.');
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return new Error('Incorrect email or password. Try again, or create a new account.');
+  }
+  if (code === 'auth/email-already-in-use') {
+    return new Error('An account with this email already exists. Sign in instead.');
+  }
+  if (code === 'auth/weak-password') {
+    return new Error('That password is too weak. Use at least 6 characters.');
+  }
+  if (code === 'auth/invalid-email') {
+    return new Error('That email address does not look right.');
+  }
+  if (code === 'auth/too-many-requests') {
+    return new Error('Too many attempts. Wait a moment and try again.');
   }
   if (code === 'auth/network-request-failed') {
-    return new Error('Could not reach Google. Check your connection and try again.');
+    return new Error('Could not reach the sign-in service. Check your connection and try again.');
   }
   const message = (error as { message?: string })?.message || '';
-  return new Error(message || 'Google Sign-In failed. Please try again.');
+  return new Error(message || 'Sign-in failed. Please try again.');
 }
 
 export async function signOutGoogle(): Promise<void> {
@@ -218,7 +217,7 @@ export async function loadUserCloudSave(uid: string): Promise<RacingCloudSave | 
 }
 
 export async function saveUserCloudSave(user: User, save: Partial<RacingCloudSave>): Promise<void> {
-  if (!user.emailVerified) return;
+  if (!user) return;
   const clean = sanitizeRacingSave(save, user.displayName || 'Driver');
   const path = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
@@ -260,7 +259,7 @@ export async function submitGlobalTrackRecord(
     driverName: string;
   }
 ): Promise<void> {
-  if (!user.emailVerified) return;
+  if (!user) return;
   const trackId = VALID_TRACKS.has(payload.trackId) ? payload.trackId : 'city';
   const mode = VALID_MODES.has(payload.mode) ? payload.mode : 'Race';
   const lapTime = Number(payload.time);
@@ -301,7 +300,7 @@ export async function submitGlobalTrackRecord(
 }
 
 export async function fetchGlobalTrackRecords(trackId: string): Promise<GlobalTrackRecord[]> {
-  if (!auth.currentUser?.emailVerified) return [];
+  if (!auth.currentUser) return [];
   const safeTrack = normalizeTrackId(trackId);
   const path = 'trackRecords';
   try {
