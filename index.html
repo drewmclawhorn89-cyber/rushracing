@@ -257,6 +257,55 @@
       border-color: var(--accent);
     }
 
+    .auth-google-btn {
+      justify-content: center;
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      background: #ffffff;
+      border: 1px solid #d4d4d8;
+      color: #1f1f23;
+      transition: box-shadow 0.15s ease, transform 0.1s ease, background 0.15s ease;
+    }
+
+    .auth-google-btn:hover:not(:disabled) {
+      background: #f4f4f5;
+      border-color: #a1a1aa;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    }
+
+    .auth-google-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .auth-google-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .auth-google-btn svg {
+      flex-shrink: 0;
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
     .auth-user-chip {
       display: flex;
       align-items: center;
@@ -2367,7 +2416,7 @@
       <div id="friends-auth-gate" class="section-block" style="max-width:680px; display:none;">
         <div class="section-label">Driver Account Required</div>
         <p style="font-size:0.88rem; color:var(--text-muted); line-height:1.5;">
-          Sign in with email to unlock your permanent 6-character Friend Code, add racing friends, see when friends are in lobbies or races, and invite each other straight into multiplayer rooms.
+          Sign in with Google (or email) to unlock your permanent 6-character Friend Code, add racing friends, see when friends are in lobbies or races, and invite each other straight into multiplayer rooms.
         </p>
         <div id="friends-signin-slot" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;"></div>
       </div>
@@ -2473,7 +2522,7 @@
           <div class="section-label">Driver Account &amp; Save Data</div>
           <div id="settings-auth-box" style="display:flex; flex-direction:column; gap:10px;"></div>
           <p style="font-size:0.82rem; color:var(--text-muted);">
-            Progress, unlocked cars, customizations, and track records save locally and sync automatically to your email account when signed in.
+            Progress, unlocked cars, customizations, and track records save locally and sync automatically to your Google or email account when signed in.
           </p>
           <div id="reset-confirm-row" style="display:flex; gap:10px; align-items:center;">
             <button id="btn-reset-save" class="btn-danger" style="padding:10px 16px; border-radius:6px; font-weight:700;">Reset Progress</button>
@@ -2673,6 +2722,8 @@
     import {
       signInWithEmail,
       signUpWithEmail,
+      signInWithGoogle,
+      completeGoogleRedirect,
       signOutGoogle,
       subscribeAuth,
       loadUserCloudSave,
@@ -4614,12 +4665,28 @@
 
     const EMAIL_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm8 7.2L4.8 6.6a.6.6 0 0 0-.8.55V7l7.6 5.9a.68.68 0 0 0 .8 0L20 7v-.05a.6.6 0 0 0-.8-.55L12 12.2zM4.6 8.9 12 14.7l7.4-5.8V18H4.6V8.9z"/></svg>';
 
+    const GOOGLE_ICON_SVG = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
     let authFormMode = 'signin'; // 'signin' | 'signup'
     const authFormValues = { email: '', password: '' };
 
     function makeAuthForm() {
       const wrap = document.createElement('div');
       wrap.className = 'auth-form';
+
+      const googleBtn = document.createElement('button');
+      googleBtn.type = 'button';
+      googleBtn.className = 'auth-btn auth-google-btn';
+      googleBtn.disabled = authBusy;
+      googleBtn.innerHTML = `${GOOGLE_ICON_SVG}<span>${authBusy ? 'Connecting…' : 'Continue with Google'}</span>`;
+      googleBtn.onclick = (e) => {
+        e.preventDefault();
+        handleGoogleSignIn();
+      };
+
+      const divider = document.createElement('div');
+      divider.className = 'auth-divider';
+      divider.textContent = 'or use email';
 
       const title = document.createElement('div');
       title.className = 'auth-form-title';
@@ -4670,8 +4737,24 @@
       submit.onclick = doSubmit;
       [email, pass].forEach(inp => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSubmit(); }));
 
-      wrap.append(title, email, pass, submit, toggle, err);
+      wrap.append(googleBtn, divider, title, email, pass, submit, toggle, err);
       return wrap;
+    }
+
+    async function handleGoogleSignIn() {
+      if (authBusy) return;
+      authBusy = true;
+      authErrorMsg = '';
+      rerenderAuthForms();
+      try {
+        await signInWithGoogle();
+        authFormValues.password = '';
+      } catch (err) {
+        authErrorMsg = err?.message || 'Google sign-in failed. Please try again.';
+      } finally {
+        authBusy = false;
+        rerenderAuthForms();
+      }
     }
 
     function rerenderAuthForms() {
@@ -4777,7 +4860,7 @@
           onlineBanner.append(left, right);
         } else {
           const msg = document.createElement('span');
-          msg.textContent = 'Optional: sign in with email to use your profile & save global records';
+          msg.textContent = 'Optional: sign in with Google to use your profile & save global records';
           const btn = document.createElement('button');
           btn.className = 'btn-sm';
           btn.disabled = authBusy;
@@ -5419,10 +5502,10 @@
           wrap.style.alignItems = 'center';
           wrap.style.gap = '12px';
           const msg = document.createElement('span');
-          msg.textContent = 'Sign in with email to view global driver lap records and submit your best laps.';
+          msg.textContent = 'Sign in with Google to view global driver lap records and submit your best laps.';
           const btn = document.createElement('button');
           btn.className = 'auth-btn';
-          btn.textContent = 'Sign in with Email';
+          btn.textContent = 'Sign In';
           btn.onclick = () => {
             authFormMode = 'signin';
             authErrorMsg = '';
@@ -6941,6 +7024,12 @@
 
       requestAnimationFrame(tick);
     }
+
+    // Finish a Google sign-in that came back from a full-page redirect.
+    completeGoogleRedirect().catch((err) => {
+      authErrorMsg = err?.message || 'Google sign-in could not complete.';
+      renderAuthUI();
+    });
 
     // Subscribe to Sign-In state & Cloud Save
     subscribeAuth(async (user) => {

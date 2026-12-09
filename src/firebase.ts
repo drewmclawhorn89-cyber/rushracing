@@ -2,8 +2,12 @@ import { initializeApp } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
   getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User
 } from 'firebase/auth';
@@ -140,6 +144,75 @@ export async function signUpWithEmail(email: string, password: string): Promise<
   }
 }
 
+// ---------------------------------------------------------------------------
+// GOOGLE SIGN-IN
+// ---------------------------------------------------------------------------
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+/** True when the game is running inside an embedded preview frame. */
+function isEmbeddedFrame(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Opens the Google account chooser and signs the player in.
+ * Uses a popup where possible and falls back to a full-page redirect when
+ * popups are unavailable (embedded frames, strict popup blockers).
+ * Resolves with `null` when the flow continues as a redirect, or when the
+ * player simply closed the popup without picking an account.
+ */
+export async function signInWithGoogle(): Promise<User | null> {
+  // Popups are blocked inside embedded preview frames, so go straight to the
+  // redirect flow there instead of flashing an error first.
+  if (isEmbeddedFrame()) {
+    await signInWithRedirect(auth, googleProvider);
+    return null;
+  }
+
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (error) {
+    const code = (error as { code?: string })?.code || '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return null;
+    }
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      code === 'auth/web-storage-unsupported'
+    ) {
+      try {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      } catch (redirectError) {
+        throw humanizeAuthError(redirectError);
+      }
+    }
+    throw humanizeAuthError(error);
+  }
+}
+
+/**
+ * Completes a Google sign-in that was handed off to a full-page redirect.
+ * Safe to call on every page load; resolves to null when there is nothing
+ * to finish.
+ */
+export async function completeGoogleRedirect(): Promise<User | null> {
+  try {
+    const result = await getRedirectResult(auth);
+    return result?.user ?? null;
+  } catch (error) {
+    throw humanizeAuthError(error);
+  }
+}
+
 function humanizeAuthError(error: unknown): Error {
   const code = (error as { code?: string })?.code || '';
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
@@ -159,6 +232,28 @@ function humanizeAuthError(error: unknown): Error {
   }
   if (code === 'auth/network-request-failed') {
     return new Error('Could not reach the sign-in service. Check your connection and try again.');
+  }
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return new Error(
+      `Google sign-in isn't authorized for ${host} yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`
+    );
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return new Error(
+      'Google sign-in is not enabled for this project yet. Enable the Google provider in Firebase Console → Authentication → Sign-in method.'
+    );
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return new Error(
+      'An account already exists with this email using a different sign-in method. Sign in with that method instead.'
+    );
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return new Error('Google sign-in was cancelled.');
+  }
+  if (code === 'auth/internal-error') {
+    return new Error('Google sign-in could not complete. Check that this domain is authorized in Firebase and try again.');
   }
   const message = (error as { message?: string })?.message || '';
   return new Error(message || 'Sign-in failed. Please try again.');
