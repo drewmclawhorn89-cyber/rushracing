@@ -4,6 +4,7 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  OAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -131,7 +132,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
     const result = await signInWithEmailAndPassword(auth, email, password);
     return result.user;
   } catch (error) {
-    throw humanizeAuthError(error);
+    throw humanizeAuthError(error, 'Email');
   }
 }
 
@@ -140,16 +141,42 @@ export async function signUpWithEmail(email: string, password: string): Promise<
     const result = await createUserWithEmailAndPassword(auth, email, password);
     return result.user;
   } catch (error) {
-    throw humanizeAuthError(error);
+    throw humanizeAuthError(error, 'Email');
   }
 }
 
 // ---------------------------------------------------------------------------
-// GOOGLE SIGN-IN
+// OAUTH SIGN-IN (GOOGLE + MICROSOFT)
 // ---------------------------------------------------------------------------
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+const microsoftProvider = new OAuthProvider('microsoft.com');
+microsoftProvider.setCustomParameters({
+  // 'common' lets both personal Microsoft accounts and work/school accounts in.
+  tenant: 'common',
+  prompt: 'select_account'
+});
+microsoftProvider.addScope('openid');
+microsoftProvider.addScope('profile');
+microsoftProvider.addScope('email');
+microsoftProvider.addScope('User.Read');
+
+/** Thrown when the identity provider has not been set up in Firebase yet. */
+export class ProviderNotConfiguredError extends Error {
+  readonly providerLabel: string;
+  readonly needsProviderSetup = true;
+
+  constructor(providerLabel: string) {
+    super(
+      `${providerLabel} sign-in isn't switched on for this app yet. ` +
+        `An administrator needs to enable the ${providerLabel} provider in Firebase Console → Authentication → Sign-in method.`
+    );
+    this.name = 'ProviderNotConfiguredError';
+    this.providerLabel = providerLabel;
+  }
+}
 
 /** True when the game is running inside an embedded preview frame. */
 function isEmbeddedFrame(): boolean {
@@ -160,28 +187,49 @@ function isEmbeddedFrame(): boolean {
   }
 }
 
+/** Detects Firebase's "provider isn't configured" failure across SDK versions. */
+function isProviderMissing(error: unknown): boolean {
+  const code = (error as { code?: string })?.code || '';
+  const message = String((error as { message?: string })?.message || '');
+  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+    return true;
+  }
+  return /identity provider configuration is not found|provider is not enabled/i.test(message);
+}
+
 /**
- * Opens the Google account chooser and signs the player in.
+ * Shared popup-then-redirect OAuth flow.
  * Uses a popup where possible and falls back to a full-page redirect when
  * popups are unavailable (embedded frames, strict popup blockers).
  * Resolves with `null` when the flow continues as a redirect, or when the
  * player simply closed the popup without picking an account.
  */
-export async function signInWithGoogle(): Promise<User | null> {
+async function runOAuthSignIn(
+  provider: OAuthProvider | GoogleAuthProvider,
+  providerLabel: string
+): Promise<User | null> {
   // Popups are blocked inside embedded preview frames, so go straight to the
   // redirect flow there instead of flashing an error first.
   if (isEmbeddedFrame()) {
-    await signInWithRedirect(auth, googleProvider);
-    return null;
+    try {
+      await signInWithRedirect(auth, provider);
+      return null;
+    } catch (error) {
+      if (isProviderMissing(error)) throw new ProviderNotConfiguredError(providerLabel);
+      throw humanizeAuthError(error, providerLabel);
+    }
   }
 
   try {
-    const result = await signInWithPopup(auth, googleProvider);
+    const result = await signInWithPopup(auth, provider);
     return result.user;
   } catch (error) {
     const code = (error as { code?: string })?.code || '';
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       return null;
+    }
+    if (isProviderMissing(error)) {
+      throw new ProviderNotConfiguredError(providerLabel);
     }
     if (
       code === 'auth/popup-blocked' ||
@@ -189,31 +237,43 @@ export async function signInWithGoogle(): Promise<User | null> {
       code === 'auth/web-storage-unsupported'
     ) {
       try {
-        await signInWithRedirect(auth, googleProvider);
+        await signInWithRedirect(auth, provider);
         return null;
       } catch (redirectError) {
-        throw humanizeAuthError(redirectError);
+        if (isProviderMissing(redirectError)) throw new ProviderNotConfiguredError(providerLabel);
+        throw humanizeAuthError(redirectError, providerLabel);
       }
     }
-    throw humanizeAuthError(error);
+    throw humanizeAuthError(error, providerLabel);
   }
 }
 
+/** Opens the Google account chooser and signs the player in. */
+export async function signInWithGoogle(): Promise<User | null> {
+  return runOAuthSignIn(googleProvider, 'Google');
+}
+
+/** Opens the Microsoft account chooser and signs the player in. */
+export async function signInWithMicrosoft(): Promise<User | null> {
+  return runOAuthSignIn(microsoftProvider, 'Microsoft');
+}
+
 /**
- * Completes a Google sign-in that was handed off to a full-page redirect.
- * Safe to call on every page load; resolves to null when there is nothing
- * to finish.
+ * Completes an OAuth sign-in that was handed off to a full-page redirect.
+ * Covers every provider. Safe to call on every page load; resolves to null
+ * when there is nothing to finish.
  */
 export async function completeGoogleRedirect(): Promise<User | null> {
   try {
     const result = await getRedirectResult(auth);
     return result?.user ?? null;
   } catch (error) {
-    throw humanizeAuthError(error);
+    if (isProviderMissing(error)) return null;
+    throw humanizeAuthError(error, 'Account');
   }
 }
 
-function humanizeAuthError(error: unknown): Error {
+function humanizeAuthError(error: unknown, providerLabel = 'Google'): Error {
   const code = (error as { code?: string })?.code || '';
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
     return new Error('Incorrect email or password. Try again, or create a new account.');
@@ -236,12 +296,12 @@ function humanizeAuthError(error: unknown): Error {
   if (code === 'auth/unauthorized-domain') {
     const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
     return new Error(
-      `Google sign-in isn't authorized for ${host} yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`
+      `${providerLabel} sign-in isn't authorized for ${host} yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`
     );
   }
   if (code === 'auth/operation-not-allowed') {
     return new Error(
-      'Google sign-in is not enabled for this project yet. Enable the Google provider in Firebase Console → Authentication → Sign-in method.'
+      `${providerLabel} sign-in is not enabled for this project yet. Enable the ${providerLabel} provider in Firebase Console → Authentication → Sign-in method.`
     );
   }
   if (code === 'auth/account-exists-with-different-credential') {
@@ -250,10 +310,10 @@ function humanizeAuthError(error: unknown): Error {
     );
   }
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-    return new Error('Google sign-in was cancelled.');
+    return new Error(`${providerLabel} sign-in was cancelled.`);
   }
   if (code === 'auth/internal-error') {
-    return new Error('Google sign-in could not complete. Check that this domain is authorized in Firebase and try again.');
+    return new Error(`${providerLabel} sign-in could not complete. Check that this domain is authorized in Firebase and try again.`);
   }
   const message = (error as { message?: string })?.message || '';
   return new Error(message || 'Sign-in failed. Please try again.');
