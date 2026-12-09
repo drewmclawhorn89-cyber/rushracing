@@ -37,7 +37,7 @@ type SocketMeta = {
 };
 
 const MAX_PLAYERS = 8;
-const VALID_TRACKS = new Set(['city', 'desert', 'mountain', 'coast', 'coastal']);
+const VALID_TRACKS = new Set(['city', 'desert', 'mountain', 'coast', 'coastal', 'neon', 'harbor', 'downtown', 'canyon', 'dunes', 'oasis', 'summit', 'forest', 'village', 'bay', 'cliffs', 'marina', 'speedway', 'airfield', 'stormline']);
 const rooms = new Map<string, RaceRoom>();
 const socketMeta = new WeakMap<WebSocket, SocketMeta>();
 

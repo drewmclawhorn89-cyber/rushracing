@@ -1,6 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
-export const GAME_TRACKS = ['City Streets', 'Desert Highway', 'Mountain Pass', 'Coastal Raceway'] as const;
+export const GAME_TRACKS = [
+  'City Streets', 'Desert Highway', 'Mountain Pass', 'Coastal Raceway',
+  'Neon District', 'Harbor Docks', 'Downtown Rush',
+  'Canyon Run', 'Dune Sprint', 'Oasis Circuit',
+  'Summit Climb', 'Pine Ridge', 'Alpine Village',
+  'Bay Bridge Loop', 'Cliffside Crest', 'Marina Nights',
+  'Velocity Speedway', 'Airfield Strip', 'Stormline'
+] as const;
 
 export type GameTrack = (typeof GAME_TRACKS)[number];
 

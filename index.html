@@ -652,7 +652,7 @@
 
     .track-cards {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
       gap: 10px;
     }
 
@@ -2854,6 +2854,242 @@
           [40, 300], [-140, 220], [-260, 260], [-360, 140],
           [-320, -80], [-220, -240], [-120, -320]
         ]
+      },
+      {
+        id: 'neon',
+        name: 'Neon District',
+        desc: 'Rain-slick downtown grid glowing under electric billboards.',
+        roadWidth: 17,
+        curbColors: ['#00e5ff', '#f8fafc'],
+        groundColor: 0x1a1e2c,
+        asphaltTint: '#171b26',
+        theme: 'city',
+        points: [
+          [0, -220], [200, -220], [260, -160], [260, 40],
+          [180, 100], [180, 220], [60, 220], [-60, 160],
+          [-200, 220], [-260, 120], [-200, 20], [-260, -80],
+          [-180, -180], [-80, -220]
+        ]
+      },
+      {
+        id: 'harbor',
+        name: 'Harbor Docks',
+        desc: 'Container mazes and crane shadows along the waterfront.',
+        roadWidth: 19,
+        curbColors: ['#f59e0b', '#0f172a'],
+        groundColor: 0x24303c,
+        asphaltTint: '#1e242c',
+        theme: 'city',
+        points: [
+          [0, -260], [220, -260], [300, -160], [220, -60],
+          [300, 40], [200, 160], [40, 200], [-80, 260],
+          [-220, 200], [-260, 60], [-180, -20], [-260, -140],
+          [-160, -240]
+        ]
+      },
+      {
+        id: 'downtown',
+        name: 'Downtown Rush',
+        desc: 'Wide boulevards, double intersections, and heavy traffic.',
+        roadWidth: 22,
+        curbColors: ['#dc2626', '#f8fafc'],
+        groundColor: 0x22262e,
+        asphaltTint: '#20242c',
+        theme: 'city',
+        points: [
+          [0, -300], [240, -300], [320, -200], [240, -100],
+          [320, 0], [240, 100], [320, 200], [200, 300],
+          [0, 300], [-200, 300], [-320, 200], [-240, 100],
+          [-320, 0], [-240, -100], [-320, -200], [-200, -300]
+        ]
+      },
+      {
+        id: 'canyon',
+        name: 'Canyon Run',
+        desc: 'Narrow ledges carved into red sandstone cliffs.',
+        roadWidth: 15,
+        curbColors: ['#f59e0b', '#7c2d12'],
+        groundColor: 0x8f5d38,
+        asphaltTint: '#28221e',
+        theme: 'desert',
+        points: [
+          [0, -280], [180, -280], [260, -180], [160, -80],
+          [260, 20], [160, 120], [240, 220], [100, 280],
+          [-60, 240], [-140, 140], [-60, 60], [-180, -20],
+          [-100, -140], [-200, -240]
+        ]
+      },
+      {
+        id: 'dunes',
+        name: 'Dune Sprint',
+        desc: 'Rolling sand hills and long flat-out blasts.',
+        roadWidth: 24,
+        curbColors: ['#fbbf24', '#1e293b'],
+        groundColor: 0xa16b40,
+        asphaltTint: '#2a2622',
+        theme: 'desert',
+        points: [
+          [0, -360], [300, -360], [420, -240], [340, -80],
+          [420, 80], [280, 220], [80, 340], [-160, 300],
+          [-320, 160], [-260, 0], [-360, -120], [-280, -280],
+          [-140, -360]
+        ]
+      },
+      {
+        id: 'oasis',
+        name: 'Oasis Circuit',
+        desc: 'Palm groves and a mirror lake in the middle of nowhere.',
+        roadWidth: 20,
+        curbColors: ['#10b981', '#f8fafc'],
+        groundColor: 0x6e7a3c,
+        asphaltTint: '#24282a',
+        theme: 'desert',
+        points: [
+          [0, -240], [200, -240], [280, -140], [280, 40],
+          [200, 140], [240, 240], [80, 280], [-80, 240],
+          [-240, 260], [-280, 120], [-200, 20], [-280, -100],
+          [-180, -220]
+        ]
+      },
+      {
+        id: 'summit',
+        name: 'Summit Climb',
+        desc: 'Sky-high hairpins with sheer drops and thin air.',
+        roadWidth: 14,
+        curbColors: ['#f8fafc', '#1e293b'],
+        groundColor: 0x3a4a3e,
+        asphaltTint: '#20242a',
+        theme: 'mountain',
+        points: [
+          [0, -260], [180, -260], [260, -160], [140, -80],
+          [240, 0], [140, 80], [240, 160], [120, 240],
+          [-40, 200], [-120, 120], [-40, 40], [-160, -40],
+          [-80, -160], [-180, -240]
+        ]
+      },
+      {
+        id: 'forest',
+        name: 'Pine Ridge',
+        desc: 'Tight tree-lined sweeps over forested hills.',
+        roadWidth: 16,
+        curbColors: ['#22c55e', '#0f172a'],
+        groundColor: 0x1f3a24,
+        asphaltTint: '#1d2126',
+        theme: 'mountain',
+        points: [
+          [0, -300], [220, -300], [300, -180], [200, -80],
+          [280, 40], [160, 160], [220, 260], [40, 300],
+          [-140, 260], [-220, 160], [-140, 60], [-260, -40],
+          [-180, -200], [-100, -300]
+        ]
+      },
+      {
+        id: 'village',
+        name: 'Alpine Village',
+        desc: 'Charming chalets and a cobbled town square sprint.',
+        roadWidth: 18,
+        curbColors: ['#f8fafc', '#7f1d1d'],
+        groundColor: 0x35452f,
+        asphaltTint: '#23262b',
+        theme: 'mountain',
+        points: [
+          [0, -240], [180, -240], [260, -140], [260, 60],
+          [160, 120], [220, 220], [60, 260], [-100, 220],
+          [-220, 240], [-280, 100], [-200, 0], [-260, -120],
+          [-160, -220]
+        ]
+      },
+      {
+        id: 'bay',
+        name: 'Bay Bridge Loop',
+        desc: 'Sweeping ocean spans over glittering blue water.',
+        roadWidth: 21,
+        curbColors: ['#38bdf8', '#0f172a'],
+        groundColor: 0x1d4e6b,
+        asphaltTint: '#1e232a',
+        theme: 'coastal',
+        points: [
+          [0, -320], [260, -320], [340, -200], [260, -100],
+          [340, 20], [240, 160], [80, 280], [-120, 300],
+          [-280, 200], [-240, 60], [-340, -60], [-260, -220],
+          [-120, -320]
+        ]
+      },
+      {
+        id: 'cliffs',
+        name: 'Cliffside Crest',
+        desc: 'Sea spray, guardrails, and blind apexes over the surf.',
+        roadWidth: 15,
+        curbColors: ['#dc2626', '#f8fafc'],
+        groundColor: 0x2a4a3a,
+        asphaltTint: '#1e2228',
+        theme: 'coastal',
+        points: [
+          [0, -280], [200, -280], [280, -180], [180, -80],
+          [260, 40], [140, 140], [200, 240], [40, 280],
+          [-120, 240], [-200, 140], [-120, 40], [-240, -60],
+          [-160, -200], [-80, -280]
+        ]
+      },
+      {
+        id: 'marina',
+        name: 'Marina Nights',
+        desc: 'Yacht masts and lamplight glinting off wet asphalt.',
+        roadWidth: 18,
+        curbColors: ['#00e5ff', '#f59e0b'],
+        groundColor: 0x1c2532,
+        asphaltTint: '#191e28',
+        theme: 'coastal',
+        points: [
+          [0, -260], [220, -260], [300, -160], [220, -60],
+          [300, 60], [180, 160], [240, 260], [60, 280],
+          [-120, 240], [-240, 180], [-180, 60], [-280, -60],
+          [-200, -200]
+        ]
+      },
+      {
+        id: 'speedway',
+        name: 'Velocity Speedway',
+        desc: 'A banked temple of speed with endless straights.',
+        roadWidth: 26,
+        curbColors: ['#dc2626', '#f8fafc'],
+        groundColor: 0x2c3038,
+        asphaltTint: '#22262e',
+        theme: 'city',
+        points: [
+          [0, -380], [320, -380], [440, -240], [440, 240],
+          [320, 380], [-320, 380], [-440, 240], [-440, -240]
+        ]
+      },
+      {
+        id: 'airfield',
+        name: 'Airfield Strip',
+        desc: 'Drag-strip straights crossing taxiways and hangars.',
+        roadWidth: 25,
+        curbColors: ['#f8fafc', '#0f172a'],
+        groundColor: 0x3a4038,
+        asphaltTint: '#24282a',
+        theme: 'desert',
+        points: [
+          [0, -340], [280, -340], [400, -200], [200, -100],
+          [400, 40], [280, 180], [40, 320], [-200, 280],
+          [-360, 120], [-200, 0], [-360, -140], [-220, -300]
+        ]
+      },
+      {
+        id: 'stormline',
+        name: 'Stormline',
+        desc: 'A storm-battered coastal loop where grip goes to die.',
+        roadWidth: 17,
+        curbColors: ['#38bdf8', '#dc2626'],
+        groundColor: 0x22323e,
+        asphaltTint: '#1c2028',
+        theme: 'coastal',
+        points: [
+          [0, -300], [240, -300], [320, -180], [220, -80],
+          [300, 60], [180, 180], [40, 300], [-160, 280],
+          [-300, 160], [-220, 40], [-320, -80], [-240, -240]
+        ]
       }
     ];
 
@@ -2879,7 +3115,7 @@
         unlockedCars: ['bmw'],
         custom,
         settings: { weather: 'sunset', volume: 0.7, muted: false, touch: 'auto', rumble: true },
-        leaderboards: { city: [], desert: [], mountain: [], coastal: [] },
+        leaderboards: Object.fromEntries(TRACKS.map(t => [t.id, []])),
         ghosts: {}
       };
     }
