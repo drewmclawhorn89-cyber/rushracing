@@ -240,6 +240,18 @@
       max-width: 100%;
     }
 
+    .auth-device-tag {
+      font-size: 0.58rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 2px 5px;
+      border-radius: 3px;
+      background: rgba(0, 229, 255, 0.16);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      flex-shrink: 0;
+    }
+
     .auth-btn {
       display: inline-flex;
       align-items: center;
@@ -304,6 +316,46 @@
       flex: 1;
       height: 1px;
       background: var(--border);
+    }
+
+    .auth-device-btn {
+      justify-content: center;
+      width: 100%;
+      padding: 11px 14px;
+      font-size: 0.9rem;
+      font-family: var(--font-display);
+      font-style: italic;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      color: #09090b;
+    }
+
+    .auth-device-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      border-color: var(--accent);
+    }
+
+    .auth-form-hint {
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin-top: -2px;
+    }
+
+    .auth-link-btn {
+      align-self: center;
+      font-size: 0.76rem;
+      background: none;
+      border: none;
+      color: var(--cyan);
+      text-decoration: underline;
+      padding: 2px 0;
+    }
+
+    .auth-link-btn:hover {
+      color: var(--accent);
     }
 
     .auth-user-chip {
@@ -2741,6 +2793,13 @@
       dismissRaceInvite,
       subscribeIncomingSocial
     } from '/src/firebase.ts';
+    import {
+      loadLocalSession,
+      signInLocal,
+      signOutLocal,
+      subscribeLocalAuth,
+      cleanLocalName
+    } from '/src/localAuth.ts';
 
     // =========================================================================
     // 1. DATA DEFINITIONS & PERSISTENT SAVE STATE
@@ -3236,8 +3295,16 @@
 
     let saveData = loadSave();
     let currentAuthUser = null;
+    let localAuthUser = loadLocalSession();
+    let firebaseAuthUser = null;
     let authBusy = false;
     let authErrorMsg = '';
+
+    // True when the signed-in driver is an on-device profile rather than a
+    // Firebase account. Cloud-only features are skipped for these players.
+    function isLocalSession() {
+      return !!(currentAuthUser && currentAuthUser.isLocal);
+    }
     let cloudSyncTimer = null;
 
     function persistSave() {
@@ -3246,10 +3313,10 @@
       } catch {
         // Ignore quota errors cleanly
       }
-      if (currentAuthUser) {
+      if (currentAuthUser && !isLocalSession()) {
         if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
         cloudSyncTimer = setTimeout(() => {
-          if (currentAuthUser) {
+          if (currentAuthUser && !isLocalSession()) {
             saveUserCloudSave(currentAuthUser, saveData).catch((err) => {
               console.warn('Cloud save sync skipped:', err);
             });
@@ -3929,7 +3996,7 @@
       list.sort((a, b) => a.time - b.time);
       saveData.leaderboards[tid] = list.slice(0, 10);
       persistSave();
-      if (currentAuthUser) {
+      if (currentAuthUser && !isLocalSession()) {
         submitGlobalTrackRecord(currentAuthUser, {
           trackId: tid,
           carName: game.player.carDef.name,
@@ -4670,91 +4737,147 @@
     let authFormMode = 'signin'; // 'signin' | 'signup'
     const authFormValues = { email: '', password: '' };
 
+    let showEmailFields = false;
+    let localNameValue = '';
+
     function makeAuthForm() {
       const wrap = document.createElement('div');
       wrap.className = 'auth-form';
+
+      const title = document.createElement('div');
+      title.className = 'auth-form-title';
+      title.textContent = 'Sign In';
+
+      // ---- On-device sign-in (always available, no setup required) ----
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.placeholder = 'Driver name';
+      nameInput.autocomplete = 'nickname';
+      nameInput.maxLength = 16;
+      nameInput.value = localNameValue || saveData.onlineName || '';
+      nameInput.addEventListener('input', () => { localNameValue = nameInput.value; });
+      nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleLocalSignIn(nameInput.value);
+        }
+      });
+
+      const localBtn = document.createElement('button');
+      localBtn.type = 'button';
+      localBtn.className = 'auth-btn auth-device-btn';
+      localBtn.disabled = authBusy;
+      localBtn.textContent = authBusy ? 'Please wait...' : 'Sign In on This Device';
+      localBtn.onclick = (e) => {
+        e.preventDefault();
+        handleLocalSignIn(nameInput.value);
+      };
+
+      const deviceHint = document.createElement('div');
+      deviceHint.className = 'auth-form-hint';
+      deviceHint.textContent = 'Works instantly, no account or password needed. Progress stays on this device.';
+
+      wrap.append(title, nameInput, localBtn, deviceHint);
+
+      // ---- Google ----
+      const divider = document.createElement('div');
+      divider.className = 'auth-divider';
+      divider.textContent = 'or';
 
       const googleBtn = document.createElement('button');
       googleBtn.type = 'button';
       googleBtn.className = 'auth-btn auth-google-btn';
       googleBtn.disabled = authBusy;
-      googleBtn.innerHTML = `${GOOGLE_ICON_SVG}<span>${authBusy ? 'Connecting…' : 'Continue with Google'}</span>`;
+      googleBtn.innerHTML = `${GOOGLE_ICON_SVG}<span>Continue with Google</span>`;
       googleBtn.onclick = (e) => {
         e.preventDefault();
         handleGoogleSignIn();
       };
 
-      const divider = document.createElement('div');
-      divider.className = 'auth-divider';
-      divider.textContent = 'or use email';
+      wrap.append(divider, googleBtn);
 
-      const title = document.createElement('div');
-      title.className = 'auth-form-title';
-      title.textContent = authFormMode === 'signin' ? 'Sign In' : 'Create Account';
+      // ---- Email (collapsed by default to keep the form compact) ----
+      if (!showEmailFields) {
+        const emailToggle = document.createElement('button');
+        emailToggle.type = 'button';
+        emailToggle.className = 'btn-sm auth-link-btn';
+        emailToggle.textContent = 'Use email instead';
+        emailToggle.onclick = (e) => {
+          e.preventDefault();
+          showEmailFields = true;
+          authErrorMsg = '';
+          rerenderAuthForms();
+        };
+        wrap.appendChild(emailToggle);
+      } else {
+        const emailDivider = document.createElement('div');
+        emailDivider.className = 'auth-divider';
+        emailDivider.textContent = 'or use email';
 
-      const email = document.createElement('input');
-      email.type = 'email';
-      email.placeholder = 'Email';
-      email.autocomplete = 'email';
-      email.value = authFormValues.email;
-      email.maxLength = 120;
+        const email = document.createElement('input');
+        email.type = 'email';
+        email.placeholder = 'Email';
+        email.autocomplete = 'email';
+        email.value = authFormValues.email;
+        email.maxLength = 120;
 
-      const pass = document.createElement('input');
-      pass.type = 'password';
-      pass.placeholder = 'Password (min 6 characters)';
-      pass.autocomplete = authFormMode === 'signin' ? 'current-password' : 'new-password';
-      pass.value = authFormValues.password;
-      pass.maxLength = 72;
+        const pass = document.createElement('input');
+        pass.type = 'password';
+        pass.placeholder = 'Password (min 6 characters)';
+        pass.autocomplete = authFormMode === 'signin' ? 'current-password' : 'new-password';
+        pass.value = authFormValues.password;
+        pass.maxLength = 72;
 
-      const submit = document.createElement('button');
-      submit.className = 'auth-btn';
-      submit.disabled = authBusy;
-      submit.style.justifyContent = 'center';
-      submit.textContent = authBusy ? 'Please wait...' : (authFormMode === 'signin' ? 'Sign In' : 'Create Account');
+        const submit = document.createElement('button');
+        submit.className = 'auth-btn';
+        submit.disabled = authBusy;
+        submit.style.justifyContent = 'center';
+        submit.textContent = authBusy ? 'Please wait...' : (authFormMode === 'signin' ? 'Sign In' : 'Create Account');
+
+        const toggle = document.createElement('button');
+        toggle.className = 'btn-sm auth-link-btn';
+        toggle.textContent = authFormMode === 'signin'
+          ? 'No account? Create one'
+          : 'Already have an account? Sign in';
+        toggle.onclick = (e) => {
+          e.preventDefault();
+          authFormMode = authFormMode === 'signin' ? 'signup' : 'signin';
+          authErrorMsg = '';
+          rerenderAuthForms();
+        };
+
+        const doSubmit = () => {
+          authFormValues.email = email.value.trim();
+          authFormValues.password = pass.value;
+          handleEmailSubmit();
+        };
+        submit.onclick = doSubmit;
+        [email, pass].forEach(inp => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSubmit(); }));
+
+        wrap.append(emailDivider, email, pass, submit, toggle);
+      }
 
       const err = document.createElement('div');
       err.className = 'auth-form-error';
       if (authErrorMsg) err.textContent = authErrorMsg;
+      wrap.appendChild(err);
 
-      const toggle = document.createElement('button');
-      toggle.className = 'btn-sm';
-      toggle.style.fontSize = '0.76rem';
-      toggle.textContent = authFormMode === 'signin'
-        ? 'No account? Create one'
-        : 'Already have an account? Sign in';
-      toggle.onclick = (e) => {
-        e.preventDefault();
-        authFormMode = authFormMode === 'signin' ? 'signup' : 'signin';
-        authErrorMsg = '';
-        rerenderAuthForms();
-      };
-
-      const doSubmit = () => {
-        authFormValues.email = email.value.trim();
-        authFormValues.password = pass.value;
-        handleEmailSubmit();
-      };
-      submit.onclick = doSubmit;
-      [email, pass].forEach(inp => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSubmit(); }));
-
-      wrap.append(googleBtn, divider, title, email, pass, submit, toggle, err);
       return wrap;
     }
 
-    async function handleGoogleSignIn() {
-      if (authBusy) return;
-      authBusy = true;
+    function handleLocalSignIn(rawName) {
+      const name = cleanLocalName(rawName) || 'Driver';
       authErrorMsg = '';
+      localNameValue = name;
+      saveData.onlineName = name;
+      const nameField = document.getElementById('online-name');
+      if (nameField) nameField.value = name;
+      const user = signInLocal(name);
+      localAuthUser = user;
+      // subscribeLocalAuth drives handleAuthUser when Firebase has no session.
+      if (firebaseAuthUser) handleAuthUser(firebaseAuthUser);
+      else handleAuthUser(user);
       rerenderAuthForms();
-      try {
-        await signInWithGoogle();
-        authFormValues.password = '';
-      } catch (err) {
-        authErrorMsg = err?.message || 'Google sign-in failed. Please try again.';
-      } finally {
-        authBusy = false;
-        rerenderAuthForms();
-      }
     }
 
     function rerenderAuthForms() {
@@ -4794,7 +4917,13 @@
       authErrorMsg = '';
       renderAuthUI();
       try {
-        await signOutGoogle();
+        if (firebaseAuthUser) {
+          await signOutGoogle();
+        } else {
+          signOutLocal();
+          localAuthUser = null;
+          await handleAuthUser(null);
+        }
       } catch (err) {
         authErrorMsg = err?.message || 'Sign-out failed.';
       } finally {
@@ -4831,6 +4960,12 @@
           label.style.fontWeight = '700';
           label.textContent = currentAuthUser.displayName || currentAuthUser.email || 'Driver';
           chip.appendChild(label);
+          if (currentAuthUser.isLocal) {
+            const tag = document.createElement('span');
+            tag.className = 'auth-device-tag';
+            tag.textContent = 'DEVICE';
+            chip.appendChild(tag);
+          }
           const outBtn = document.createElement('button');
           outBtn.className = 'btn-sm';
           outBtn.disabled = authBusy;
@@ -4851,7 +4986,7 @@
           left.className = 'auth-user-chip';
           left.appendChild(createAvatarEl(currentAuthUser));
           const txt = document.createElement('span');
-          txt.textContent = `Signed in as ${currentAuthUser.displayName || currentAuthUser.email}`;
+          txt.textContent = `Signed in as ${currentAuthUser.displayName || currentAuthUser.email}${currentAuthUser.isLocal ? ' (this device)' : ''}`;
           left.appendChild(txt);
           const right = document.createElement('span');
           right.style.color = 'var(--emerald)';
@@ -4897,7 +5032,7 @@
           const e = document.createElement('div');
           e.style.fontSize = '0.78rem';
           e.style.color = 'var(--text-muted)';
-          e.textContent = currentAuthUser.email || 'Cloud Sync Active';
+          e.textContent = currentAuthUser.isLocal ? 'On-device profile \u00b7 progress saved locally' : (currentAuthUser.email || 'Cloud Sync Active');
           meta.append(n, e);
           info.appendChild(meta);
           const actions = document.createElement('div');
@@ -5488,7 +5623,7 @@
             <th>Mode</th>
           </tr>
         `;
-        if (!currentAuthUser) {
+        if (!currentAuthUser || isLocalSession()) {
           tbody.innerHTML = '';
           const tr = document.createElement('tr');
           const td = document.createElement('td');
@@ -5693,7 +5828,7 @@
     }
 
     function syncDriverPresence(explicitStatus = null) {
-      if (!currentAuthUser) return;
+      if (!currentAuthUser || isLocalSession()) return;
       const room = game.online.room;
       const roomCode = room ? room.code : '';
       const status = explicitStatus || (roomCode ? ((game.screen === 'race' || game.screen === 'pause') ? 'racing' : 'lobby') : 'online');
@@ -5760,7 +5895,7 @@
     }
 
     async function refreshSocialState() {
-      if (!currentAuthUser) {
+      if (!currentAuthUser || isLocalSession()) {
         socialState.friends = [];
         socialState.incomingRequests = [];
         socialState.outgoingRequests = [];
@@ -5913,10 +6048,16 @@
       const signSlot = document.getElementById('friends-signin-slot');
       if (!gate || !grid) return;
 
-      if (!currentAuthUser) {
+      if (!currentAuthUser || currentAuthUser.isLocal) {
         gate.style.display = 'flex';
         grid.style.display = 'none';
         signSlot.innerHTML = '';
+        if (currentAuthUser && currentAuthUser.isLocal) {
+          const note = document.createElement('div');
+          note.style.cssText = 'font-size:0.82rem; color:var(--text-muted); line-height:1.5; margin-bottom:4px;';
+          note.textContent = `You're signed in on this device as ${currentAuthUser.displayName}. Friends, crew and race invites need a Google account so other drivers can find you.`;
+          signSlot.appendChild(note);
+        }
         signSlot.appendChild(makeAuthForm());
         return;
       }
@@ -7031,8 +7172,8 @@
       renderAuthUI();
     });
 
-    // Subscribe to Sign-In state & Cloud Save
-    subscribeAuth(async (user) => {
+    // Applies a signed-in driver (Firebase account or on-device profile).
+    async function handleAuthUser(user) {
       if (socialState.unsub) {
         socialState.unsub();
         socialState.unsub = null;
@@ -7044,55 +7185,65 @@
           const nameInput = document.getElementById('online-name');
           if (nameInput) nameInput.value = saveData.onlineName;
         }
-        syncDriverPresence(game.online.room ? 'lobby' : 'online');
-        try {
-          const cloud = await loadUserCloudSave(user.uid);
-          if (cloud) {
-            saveData.coins = Math.max(saveData.coins, Number(cloud.coins) || 0);
-            saveData.xp = Math.max(saveData.xp, Number(cloud.xp) || 0);
-            saveData.wins = Math.max(saveData.wins, Number(cloud.wins) || 0);
-            if (Array.isArray(cloud.unlockedCars)) {
-              const merged = new Set([...saveData.unlockedCars, ...cloud.unlockedCars]);
-              saveData.unlockedCars = Array.from(merged);
-            }
-            if (cloud.custom && typeof cloud.custom === 'object') {
-              saveData.custom = { ...saveData.custom, ...cloud.custom };
-            }
-            if (cloud.selectedCar && CARS.some(c => c.id === cloud.selectedCar)) {
-              saveData.selectedCar = cloud.selectedCar;
-            }
-            if (cloud.selectedTrack && TRACKS.some(t => t.id === cloud.selectedTrack)) {
-              saveData.selectedTrack = cloud.selectedTrack;
-            }
-            if (cloud.onlineName) {
-              saveData.onlineName = cloud.onlineName;
-              const nameInput = document.getElementById('online-name');
-              if (nameInput) nameInput.value = saveData.onlineName;
-            }
-            syncWinUnlocks();
+        if (user.isLocal) {
+          // On-device profile: progress lives in local storage only, so no
+          // cloud save, presence or crew calls are made.
+          try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
-          } else {
-            await saveUserCloudSave(user, saveData);
+          } catch {
+            // Ignore quota errors cleanly
           }
-        } catch (err) {
-          console.warn('Cloud save load/sync warning:', err);
-        }
-        if (user) {
-          const roomCode = game.online.room ? game.online.room.code : '';
-          await upsertPublicDriver(user, {
-            driverName: getMyDriverName(),
-            selectedCar: saveData.selectedCar,
-            activeRoomCode: roomCode,
-            activeTrack: saveData.selectedTrack,
-            status: roomCode ? ((game.screen === 'race' || game.screen === 'pause') ? 'racing' : 'lobby') : 'online'
-          }).catch((err) => console.warn('Presence sync warning:', err));
-        }
-        socialState.unsub = subscribeIncomingSocial(user.uid, () => {
-          refreshSocialState();
-        });
-        await refreshSocialState();
-        if (game.online.room) {
-          game.online.room.updateProfile(onlineProfile());
+        } else {
+          syncDriverPresence(game.online.room ? 'lobby' : 'online');
+          try {
+            const cloud = await loadUserCloudSave(user.uid);
+            if (cloud) {
+              saveData.coins = Math.max(saveData.coins, Number(cloud.coins) || 0);
+              saveData.xp = Math.max(saveData.xp, Number(cloud.xp) || 0);
+              saveData.wins = Math.max(saveData.wins, Number(cloud.wins) || 0);
+              if (Array.isArray(cloud.unlockedCars)) {
+                const merged = new Set([...saveData.unlockedCars, ...cloud.unlockedCars]);
+                saveData.unlockedCars = Array.from(merged);
+              }
+              if (cloud.custom && typeof cloud.custom === 'object') {
+                saveData.custom = { ...saveData.custom, ...cloud.custom };
+              }
+              if (cloud.selectedCar && CARS.some(c => c.id === cloud.selectedCar)) {
+                saveData.selectedCar = cloud.selectedCar;
+              }
+              if (cloud.selectedTrack && TRACKS.some(t => t.id === cloud.selectedTrack)) {
+                saveData.selectedTrack = cloud.selectedTrack;
+              }
+              if (cloud.onlineName) {
+                saveData.onlineName = cloud.onlineName;
+                const nameInput = document.getElementById('online-name');
+                if (nameInput) nameInput.value = saveData.onlineName;
+              }
+              syncWinUnlocks();
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+            } else {
+              await saveUserCloudSave(user, saveData);
+            }
+          } catch (err) {
+            console.warn('Cloud save load/sync warning:', err);
+          }
+          if (user) {
+            const roomCode = game.online.room ? game.online.room.code : '';
+            await upsertPublicDriver(user, {
+              driverName: getMyDriverName(),
+              selectedCar: saveData.selectedCar,
+              activeRoomCode: roomCode,
+              activeTrack: saveData.selectedTrack,
+              status: roomCode ? ((game.screen === 'race' || game.screen === 'pause') ? 'racing' : 'lobby') : 'online'
+            }).catch((err) => console.warn('Presence sync warning:', err));
+          }
+          socialState.unsub = subscribeIncomingSocial(user.uid, () => {
+            refreshSocialState();
+          });
+          await refreshSocialState();
+          if (game.online.room) {
+            game.online.room.updateProfile(onlineProfile());
+          }
         }
       } else {
         await refreshSocialState();
@@ -7113,6 +7264,19 @@
       } else if (game.screen === 'settings') {
         renderSettings();
       }
+    }
+
+    // Subscribe to Sign-In state & Cloud Save
+    subscribeAuth(async (user) => {
+      firebaseAuthUser = user;
+      // An on-device profile takes over whenever no Firebase account is active.
+      await handleAuthUser(user || localAuthUser);
+    });
+
+    subscribeLocalAuth(async (user) => {
+      localAuthUser = user;
+      // Only drive the UI when Firebase isn't already providing a driver.
+      if (!firebaseAuthUser) await handleAuthUser(user);
     });
 
     // Boot directly into Main Menu with real-life studio showcase
