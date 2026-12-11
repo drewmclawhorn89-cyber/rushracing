@@ -4502,6 +4502,51 @@
         }
       }
 
+      // On-track hazard collisions (cones knock away softly, solids slam speed)
+      const hzList = activeTrackData.hazards;
+      for (let hzI = 0; hzI < hzList.length; hzI++) {
+        const hz = hzList[hzI];
+        if (hz.hit) continue;
+        const dxh = car.x - hz.x;
+        const dzh = car.z - hz.z;
+        const hzR = hz.kind === 'cone' ? 1.0 : hz.kind === 'tires' ? 1.5 : hz.kind === 'barrel' ? 1.2 : 1.9;
+        if (dxh * dxh + dzh * dzh > (hzR + 1.3) * (hzR + 1.3)) continue;
+        hz.hit = true;
+        const spd = Math.hypot(car.vx, car.vz);
+        if (hz.kind === 'cone') {
+          car.vx *= 0.985;
+          car.vz *= 0.985;
+          for (let dI = 0; dI < 4; dI++) {
+            spawnSmoke(hz.x + (Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 0.5, hz.z + (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+          }
+          if (car.isPlayer) {
+            audio.playCrash(0.22);
+            rumblePad(0.2, 0.3, 90, 90);
+            car.damage = Math.min(100, car.damage + 1.5);
+          }
+        } else {
+          const scrub = hz.kind === 'rockpile' ? 0.55 : 0.68;
+          car.vx *= scrub;
+          car.vz *= scrub;
+          const hLen = Math.hypot(dxh, dzh) || 1;
+          const nxh = dxh / hLen;
+          const nzh = dzh / hLen;
+          car.vx += nxh * 4.5;
+          car.vz += nzh * 4.5;
+          for (let dI = 0; dI < 8; dI++) {
+            spawnSmoke(hz.x + (Math.random() - 0.5) * 2.4, 0.3 + Math.random() * 0.9, hz.z + (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+          }
+          if (car.isPlayer) {
+            const impact = Math.min(1, spd / 40);
+            audio.playCrash(Math.max(0.45, impact));
+            rumblePad(impact * 0.95, impact * 0.7, 220, 70);
+            const dmgAmt = (hz.kind === 'rockpile' ? 11 : 8) * (0.5 + impact);
+            car.damage = Math.min(100, car.damage + dmgAmt);
+            if (spd > 16) showBanner(hz.kind === 'rockpile' ? 'ROCKS!' : hz.kind === 'tires' ? 'TIRE STACK!' : 'BARREL HIT!', false, 1.2);
+          }
+        }
+      }
+
       // Pit stop repair check for player
       if (car.isPlayer && car.damage > 0 && game.pitCooldown <= 0) {
         if (Math.abs(car.s - activeTrackData.pitS) < 0.032 && nearest.lateral > activeTrackData.halfW - 3.6) {

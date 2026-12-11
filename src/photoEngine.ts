@@ -13,7 +13,7 @@ export interface TrackSample {
 }
 
 export interface TrackProp {
-  kind: 'building' | 'tree' | 'mesa' | 'stand' | 'lamp' | 'traffic';
+  kind: 'building' | 'tree' | 'mesa' | 'stand' | 'lamp' | 'traffic' | 'cone' | 'tires' | 'barrel' | 'rockpile';
   x: number;
   z: number;
   s: number;
@@ -35,6 +35,7 @@ export interface TrackWorldData {
   isRain: boolean;
   weather: string;
   props: TrackProp[];
+  hazards: TrackProp[];
   sampleProps: TrackProp[][];
 }
 
@@ -303,6 +304,67 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
     }
   }
 
+  // On-track hazards that punish collisions (cones knock away, solids slam speed)
+  let hSeed = 0;
+  for (let i = 0; i < trackDef.id.length; i++) hSeed = (hSeed * 31 + trackDef.id.charCodeAt(i)) >>> 0;
+  const hrng = seededRand(hSeed || 999);
+  const hazards: TrackProp[] = [];
+  const hazardKindsByTheme: Record<string, Array<'cone' | 'tires' | 'barrel' | 'rockpile'>> = {
+    city: ['cone', 'cone', 'barrel', 'tires'],
+    desert: ['rockpile', 'barrel', 'tires', 'cone'],
+    mountain: ['rockpile', 'tires', 'cone', 'rockpile'],
+    coastal: ['tires', 'barrel', 'cone', 'tires']
+  };
+  const hzKinds = hazardKindsByTheme[trackDef.theme] || ['cone', 'tires'];
+  const hazardCount = 7 + Math.floor(hrng() * 4);
+  const hzSpec = (kind: 'cone' | 'tires' | 'barrel' | 'rockpile') =>
+    kind === 'cone' ? { w: 1.1, h: 1.0 }
+      : kind === 'tires' ? { w: 2.4, h: 1.3 }
+        : kind === 'barrel' ? { w: 1.5, h: 2.0 }
+          : { w: 3.4, h: 1.8 };
+  for (let attempt = 0; attempt < 80 && hazards.length < hazardCount; attempt++) {
+    const idx = Math.floor((0.12 + hrng() * 0.74) * SAMPLE_COUNT) % SAMPLE_COUNT;
+    const samp = samples[idx];
+    const lat = (hrng() - 0.5) * 2 * (halfW * 0.55);
+    const kind = hzKinds[Math.floor(hrng() * hzKinds.length)];
+    const spec = hzSpec(kind);
+    const baseX = samp.pos.x + samp.right.x * lat;
+    const baseZ = samp.pos.z + samp.right.z * lat;
+    let clash = false;
+    for (const eh of hazards) {
+      const dx = eh.x - baseX;
+      const dz = eh.z - baseZ;
+      if (dx * dx + dz * dz < 144) { clash = true; break; }
+    }
+    if (clash) continue;
+    if (kind === 'cone') {
+      // Cluster of three cones spaced along the racing line
+      for (let cIdx = -1; cIdx <= 1; cIdx++) {
+        hazards.push({
+          kind: 'cone',
+          x: baseX + samp.tangent.x * cIdx * 1.6,
+          z: baseZ + samp.tangent.z * cIdx * 1.6,
+          s: idx / SAMPLE_COUNT,
+          lateral: lat,
+          w: spec.w,
+          h: spec.h,
+          color: '#f97316'
+        });
+      }
+    } else {
+      hazards.push({
+        kind,
+        x: baseX,
+        z: baseZ,
+        s: idx / SAMPLE_COUNT,
+        lateral: lat,
+        w: spec.w,
+        h: spec.h,
+        color: kind === 'tires' ? '#1c1917' : kind === 'barrel' ? '#ea580c' : '#6b7280'
+      });
+    }
+  }
+
   return {
     def: trackDef,
     samples,
@@ -314,6 +376,7 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
     isRain,
     weather,
     props,
+    hazards,
     sampleProps
   };
 }
@@ -1530,7 +1593,64 @@ export class RealLifeRenderer {
       });
     }
 
-    // Collect Opponent Cars (AI + Online Remotes + Ghost)
+    // Track Hazards (cones, tire stacks, barrels, rock piles)
+    for (let i = 0; i < track.hazards.length; i++) {
+      const hz = track.hazards[i];
+      const cp = toCam(hz.x, hz.z);
+      if (cp.z < 2.2 || cp.z > 190) continue;
+      const basePt = projectPt(cp.x, 0, cp.z);
+      const pw = Math.max(2, (hz.w / cp.z) * fovScale);
+      const ph = Math.max(3, (hz.h / cp.z) * focalY);
+      if (basePt.sx + pw < -40 || basePt.sx - pw > W + 40) continue;
+
+      drawList.push({
+        z: cp.z,
+        fn: () => {
+          const px = basePt.sx;
+          const py = basePt.sy;
+          if (hz.kind === 'cone') {
+            ctx.fillStyle = '#ea580c';
+            ctx.beginPath();
+            ctx.moveTo(px, py - ph);
+            ctx.lineTo(px - pw * 0.5, py);
+            ctx.lineTo(px + pw * 0.5, py);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(px - pw * 0.3, py - ph * 0.55, pw * 0.6, Math.max(1.5, ph * 0.16));
+          } else if (hz.kind === 'tires') {
+            const tiers = 3;
+            for (let tI = 0; tI < tiers; tI++) {
+              const tW = pw * (1 - tI * 0.16);
+              const tH = ph / tiers;
+              ctx.fillStyle = tI % 2 === 0 ? '#1c1917' : '#27272a';
+              ctx.beginPath();
+              ctx.ellipse(px, py - tH * (tI + 0.5), tW * 0.5, tH * 0.55, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (hz.kind === 'barrel') {
+            ctx.fillStyle = '#ea580c';
+            ctx.fillRect(px - pw * 0.5, py - ph, pw, ph);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(px - pw * 0.5, py - ph * 0.62, pw, Math.max(1.5, ph * 0.16));
+            ctx.fillStyle = '#9a3412';
+            ctx.beginPath();
+            ctx.ellipse(px, py - ph, pw * 0.5, ph * 0.1, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (hz.kind === 'rockpile') {
+            const rocks = [[-0.3, 0.62, 0.45], [0.25, 0.85, 0.36], [0.02, 1, 0.3]];
+            for (const [ox, oScale, oy] of rocks) {
+              ctx.fillStyle = `rgb(${100 + ox * 20 | 0}, ${104 + ox * 18 | 0}, ${112 + ox * 16 | 0})`;
+              ctx.beginPath();
+              ctx.ellipse(px + pw * ox, py - ph * oy * 0.55, pw * oScale * 0.5, ph * oScale * 0.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      });
+    }
+
+    // Collect Opponent Cars (AI + Online Remotes + Ghost),
     const oppList: Array<{
       x: number;
       z: number;
@@ -2015,6 +2135,49 @@ export class RealLifeRenderer {
         ctx.fillStyle = pr.color;
         ctx.beginPath();
         ctx.arc(pr.x, pr.z, pr.w * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Track hazards
+    for (let i = 0; i < track.hazards.length; i++) {
+      const hz = track.hazards[i];
+      if (Math.abs(hz.x - player.x) > viewRad || Math.abs(hz.z - player.z) > viewRad) continue;
+      if (hz.kind === 'cone') {
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.arc(hz.x, hz.z, hz.w * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(hz.x, hz.z, hz.w * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hz.kind === 'tires') {
+        ctx.fillStyle = '#1c1917';
+        ctx.beginPath();
+        ctx.arc(hz.x, hz.z, hz.w * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(hz.x, hz.z, hz.w * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hz.kind === 'barrel') {
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.arc(hz.x, hz.z, hz.w * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(hz.x, hz.z, hz.w * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hz.kind === 'rockpile') {
+        ctx.fillStyle = '#71717a';
+        ctx.beginPath();
+        ctx.arc(hz.x, hz.z, hz.w * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#a1a1aa';
+        ctx.beginPath();
+        ctx.arc(hz.x - hz.w * 0.12, hz.z - hz.w * 0.1, hz.w * 0.24, 0, Math.PI * 2);
         ctx.fill();
       }
     }
