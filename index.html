@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Rush Racing</title>
+  <title>Rush Royale — Real-Life Fortnite Battle Royale &amp; Racing</title>
   <meta name="description" content="Real-life photographic browser racing game with customizable cars, tracks, AI opponents, ghost time trials, free roam, photo mode, and Web Audio synthesis." />
   <meta property="og:title" content="Rush Racing" />
   <meta property="og:description" content="Real-life photographic browser racing game with 8 customizable cars, 4 tracks, AI opponents, ghost time trials, free roam, photo mode, and Web Audio synthesis." />
@@ -2225,6 +2225,571 @@
       font-weight: 700;
       min-height: 38px;
     }
+
+    /* =====================================================================
+       FORTNITE REAL-LIFE ROYALE UI & BATTLE ROYALE HUD
+       ===================================================================== */
+    .fn-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .fn-nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .fn-tab-btn {
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 8px 16px;
+      border-radius: 5px;
+      background: rgba(12, 18, 32, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0;
+      transform: skewX(-8deg);
+      backdrop-filter: blur(10px);
+    }
+
+    .fn-tab-btn > span {
+      display: inline-block;
+      transform: skewX(8deg);
+    }
+
+    .fn-tab-btn:hover,
+    .fn-tab-btn.active {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .fn-vbucks-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.88), rgba(29, 78, 216, 0.88));
+      border: 1px solid rgba(125, 211, 252, 0.55);
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .fn-v-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 900;
+      font-size: 0.78rem;
+      border: 2px solid #38bdf8;
+    }
+
+    .fn-crown-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(161, 98, 7, 0.85), rgba(202, 138, 4, 0.85));
+      border: 1px solid rgba(253, 224, 71, 0.65);
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #fef9c3;
+    }
+
+    .fn-season-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      background: rgba(14, 165, 233, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.88rem;
+      width: fit-content;
+    }
+
+    .fn-level-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: rgba(10, 15, 28, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 10px 14px;
+      max-width: 390px;
+      backdrop-filter: blur(10px);
+    }
+
+    .fn-level-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .fn-xp-track {
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .fn-xp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #facc15);
+      border-radius: 99px;
+      transition: width 260ms ease;
+    }
+
+    .fn-play-dock {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .fn-mode-selector {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .fn-mode-chip {
+      padding: 7px 12px;
+      border-radius: 5px;
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 800;
+      font-size: 0.88rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(11, 16, 28, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #cbd5e1;
+      backdrop-filter: blur(10px);
+    }
+
+    .fn-mode-chip.active {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      border-color: #93c5fd;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.45);
+    }
+
+    .fn-play-cta {
+      min-width: 240px;
+      padding: 16px 34px;
+      border-radius: 6px;
+      border: 2px solid #fef08a;
+      background: linear-gradient(180deg, #fde047 0%, #facc15 55%, #eab308 100%);
+      color: #0f172a;
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 900;
+      font-size: 1.95rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      box-shadow: 0 10px 32px rgba(250, 204, 21, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .fn-play-cta > span {
+      display: inline-block;
+      transform: skewX(10deg);
+    }
+
+    .fn-play-cta:hover {
+      background: linear-gradient(180deg, #fef08a 0%, #fde047 60%, #facc15 100%);
+      transform: skewX(-10deg) translateY(-2px);
+      box-shadow: 0 14px 36px rgba(250, 204, 21, 0.58);
+      color: #090d16;
+    }
+
+    .fn-sub-cta {
+      padding: 8px 14px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    /* Rarity badges & card accents */
+    .fn-rarity-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.66rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #090d16;
+    }
+
+    /* Battle Pass Horizontal Strip */
+    .bp-header-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(29, 78, 216, 0.45), rgba(88, 28, 135, 0.55));
+      border: 1px solid rgba(147, 197, 253, 0.35);
+    }
+
+    .bp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+      padding-bottom: 24px;
+    }
+
+    .bp-tier-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      background: rgba(15, 23, 42, 0.82);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bp-tier-card.unlocked {
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.2);
+    }
+
+    .bp-tier-card.claimed {
+      opacity: 0.78;
+    }
+
+    .bp-tier-num {
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 900;
+      font-size: 1.45rem;
+      color: #fde047;
+    }
+
+    /* Quests Grid */
+    .quests-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+      padding-bottom: 24px;
+    }
+
+    .quest-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .quest-card.complete {
+      border-color: #facc15;
+      background: linear-gradient(145deg, rgba(202, 138, 4, 0.24), rgba(15, 23, 42, 0.92));
+    }
+
+    /* Battle Royale In-Game HUD */
+    #fn-br-top-strip {
+      position: absolute;
+      top: calc(14px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 14;
+      pointer-events: none;
+    }
+
+    .fn-hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      background: rgba(9, 13, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(8px);
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #f8fafc;
+    }
+
+    .fn-hud-pill.storm-pill {
+      border-color: rgba(192, 132, 252, 0.65);
+      color: #e9d5ff;
+      background: rgba(59, 7, 100, 0.82);
+    }
+
+    #fn-killfeed {
+      position: absolute;
+      left: calc(18px + var(--safe-left));
+      bottom: calc(146px + var(--safe-bottom));
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 14;
+      pointer-events: none;
+      max-width: 390px;
+    }
+
+    .fn-kf-item {
+      padding: 5px 10px;
+      border-radius: 5px;
+      background: rgba(8, 12, 22, 0.78);
+      border-left: 3px solid #94a3b8;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      backdrop-filter: blur(6px);
+    }
+
+    .fn-kf-item.mine {
+      border-left-color: #facc15;
+      background: rgba(23, 37, 84, 0.84);
+      color: #fef08a;
+    }
+
+    #fn-br-bottom-center {
+      position: absolute;
+      left: 50%;
+      bottom: calc(16px + var(--safe-bottom));
+      transform: translateX(-50%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 15;
+      pointer-events: auto;
+    }
+
+    .fn-vitals-wrap {
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: rgba(8, 13, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+    }
+
+    .fn-vital-row {
+      position: relative;
+      height: 15px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.9);
+      overflow: hidden;
+    }
+
+    .fn-vital-fill {
+      height: 100%;
+      transition: width 120ms ease;
+    }
+
+    .fn-vital-fill.shield {
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+    }
+
+    .fn-vital-fill.hp {
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+    }
+
+    .fn-vital-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .fn-hotbar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fn-slot {
+      width: 64px;
+      height: 54px;
+      border-radius: 6px;
+      background: rgba(12, 18, 32, 0.84);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .fn-slot.active {
+      border-color: #fde047;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.5);
+      transform: translateY(-3px);
+    }
+
+    .fn-slot-key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+    }
+
+    .fn-slot-icon {
+      font-size: 1.05rem;
+      line-height: 1;
+    }
+
+    .fn-slot-label {
+      font-size: 0.6rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #e2e8f0;
+      letter-spacing: 0.03em;
+    }
+
+    .fn-mats-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(8, 13, 24, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.74rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+    }
+
+    .fn-mat-pill {
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .fn-mat-pill.active {
+      border-color: #fde047;
+      background: rgba(250, 204, 21, 0.18);
+    }
+
+    .fn-build-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    .fn-build-btn {
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      color: #f8fafc;
+    }
+
+    .fn-build-btn:hover {
+      border-color: #38bdf8;
+      background: rgba(2, 132, 199, 0.35);
+    }
+
+    #fn-bus-banner {
+      position: absolute;
+      top: calc(78px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      padding: 10px 22px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, rgba(29, 78, 216, 0.92), rgba(14, 165, 233, 0.9));
+      border: 2px solid #fde047;
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 900;
+      font-size: 1.25rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ffffff;
+      z-index: 18;
+      box-shadow: 0 8px 28px rgba(14, 165, 233, 0.45);
+      pointer-events: none;
+    }
+
+    .victory-royale-title {
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-size: 2.4rem !important;
+      letter-spacing: 0.06em;
+      text-shadow: 0 4px 20px rgba(250, 204, 21, 0.4);
+    }
+
+    @media (max-width: 900px) {
+      #fn-br-top-strip {
+        right: 14px;
+        top: calc(184px + var(--safe-top));
+      }
+      .fn-vitals-wrap {
+        width: 245px;
+      }
+      .fn-slot {
+        width: 50px;
+        height: 46px;
+      }
+    }
   </style>
   <meta property="og:image" content="https://bolt.new/static/og_default.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -2234,116 +2799,111 @@
   <div id="canvas-wrap"></div>
 
   <div id="ui-root">
-    <!-- MAIN MENU -->
+    <!-- FORTNITE REAL-LIFE LOBBY -->
     <section id="screen-menu" class="screen active">
-      <header class="menu-topbar">
-        <div class="brand-lockup">
-          <div class="brand-title"><span>RUSH</span> RACING</div>
+      <header class="fn-topbar">
+        <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+          <div class="brand-lockup">
+            <div class="brand-title"><span>RUSH</span> ROYALE</div>
+          </div>
+          <nav class="fn-nav-tabs" aria-label="Lobby Navigation">
+            <button class="fn-tab-btn active" id="btn-tab-play"><span>PLAY</span></button>
+            <button class="fn-tab-btn" id="btn-nav-battlepass"><span>BATTLE PASS</span></button>
+            <button class="fn-tab-btn" id="btn-nav-garage"><span>LOCKER</span></button>
+            <button class="fn-tab-btn" id="btn-nav-shop"><span>ITEM SHOP</span></button>
+            <button class="fn-tab-btn" id="btn-nav-quests"><span>QUESTS</span></button>
+            <button class="fn-tab-btn" id="btn-nav-leaderboard"><span>RIVALS</span></button>
+            <button class="fn-tab-btn" id="btn-nav-friends"><span>FRIENDS <span id="menu-friends-badge" class="friends-badge" style="display:none;">0</span></span></button>
+            <button class="fn-tab-btn" id="btn-nav-settings"><span>SETTINGS</span></button>
+          </nav>
         </div>
         <div class="profile-strip">
-          <div class="profile-stat">Coins <strong id="menu-coins" class="tabular">0</strong></div>
+          <div class="fn-vbucks-pill"><span class="fn-v-badge">V</span><strong id="menu-coins" class="tabular">0</strong></div>
+          <div class="fn-crown-pill">👑 <strong id="menu-crowns" class="tabular">0</strong></div>
           <div class="profile-stat">Wins <strong id="menu-wins" class="tabular">0</strong></div>
           <div class="profile-stat">XP <strong id="menu-xp" class="tabular">0</strong></div>
-          <div class="profile-stat">Best Lap <strong id="menu-best-lap" class="tabular">--:--.--</strong></div>
+          <div class="profile-stat" style="display:none;">Best Lap <strong id="menu-best-lap" class="tabular">--:--.--</strong></div>
           <div id="menu-auth-slot" class="auth-slot"></div>
         </div>
       </header>
 
       <div class="menu-body">
         <div class="menu-hero">
-          <h1 class="menu-headline">Horizon Asphalt &amp; Circuit Championship</h1>
-          <p class="menu-sub">Eighteen street-to-hypercar builds, full PI class performance ratings, AI grid battles, live online lobbies, ghost time trials, and open free roam.</p>
+          <div class="fn-season-tag">⚡ CHAPTER 6 · PHOTOREALISTIC BATTLE ROYALE</div>
+          <h1 class="menu-headline">Real-Life Fortnite Royale &amp; Rocket Racing</h1>
+          <p class="menu-sub">Drop from the 3D Battle Bus into photorealistic circuits, outrun the shrinking Storm supercell, build Wood/Brick/Metal ramps &amp; walls, open Golden Chests &amp; Supply Drops, fire turrets &amp; rockets, and claim Victory Royale.</p>
+
+          <div class="fn-level-box">
+            <div class="fn-level-row">
+              <span>BATTLE PASS LEVEL <strong id="menu-bp-level" style="color:#fde047;">1</strong> · TIER <strong id="menu-bp-tier" style="color:#38bdf8;">1/10</strong></span>
+              <span id="menu-bp-xp-label" class="tabular">0 / 1,000 XP</span>
+            </div>
+            <div class="fn-xp-track"><div id="menu-bp-xp-fill" class="fn-xp-fill" style="width:0%;"></div></div>
+          </div>
+
           <div id="menu-invite-banner" class="menu-invite-banner" role="status" aria-live="polite">
             <div class="menu-invite-text">
-              <div id="menu-invite-title" class="menu-invite-title">Race Invite</div>
-              <div id="menu-invite-sub" class="menu-invite-sub">Ready to race</div>
+              <div id="menu-invite-title" class="menu-invite-title">Squad Invite</div>
+              <div id="menu-invite-sub" class="menu-invite-sub">Ready to drop</div>
             </div>
             <div class="friend-actions">
-              <button id="btn-menu-invite-action" class="btn-sm btn-primary">Join Race</button>
+              <button id="btn-menu-invite-action" class="btn-sm btn-primary">Join Squad</button>
               <button id="btn-menu-invite-dismiss" class="btn-sm">Dismiss</button>
             </div>
           </div>
-          <nav class="menu-nav">
-            <button id="btn-nav-play" class="btn-primary">
-              <div class="tile-text">
-                <span>Enter Event</span>
-                <span class="tile-sub">Grid Race · Online · Time Trial · Free Roam</span>
-              </div>
-              <span class="arrow">→</span>
-            </button>
-            <button id="btn-nav-garage">
-              <div class="tile-text">
-                <span>Autoshow</span>
-                <span class="tile-sub">Garage &amp; Builds</span>
-              </div>
-              <span class="arrow">→</span>
-            </button>
-            <button id="btn-nav-shop">
-              <div class="tile-text">
-                <span>Shop</span>
-                <span class="tile-sub">Upgrades · Cars · Finishes</span>
-              </div>
-              <span class="arrow">→</span>
-            </button>
-            <button id="btn-nav-leaderboard">
-              <div class="tile-text">
-                <span>Rivals</span>
-                <span class="tile-sub">Track Records</span>
-              </div>
-              <span class="arrow">→</span>
-            </button>
-            <button id="btn-nav-friends">
-              <div class="tile-text">
-                <span style="display:inline-flex; align-items:center; gap:8px;">Friends <span id="menu-friends-badge" class="friends-badge" style="display:none;">0</span></span>
-                <span class="tile-sub">Crew &amp; Invites</span>
-              </div>
-              <span class="arrow">→</span>
-            </button>
-            <button id="btn-nav-settings" style="grid-column: 1 / -1;">
-              <div class="tile-text">
-                <span>Settings</span>
-                <span class="tile-sub">Weather · Audio · Controller</span>
-              </div>
-              <span class="arrow">→</span>
-            </button>
-          </nav>
         </div>
 
-        <div class="menu-car-plate">
-          <div class="plate-label">Active Festival Garage</div>
-          <div class="plate-head">
-            <span id="menu-car-pi"></span>
-            <div id="menu-car-name" class="plate-name">Bavaria M4 GT</div>
+        <div class="fn-play-dock">
+          <div class="menu-car-plate">
+            <div class="plate-label">Equipped Locker Vehicle</div>
+            <div class="plate-head">
+              <span id="menu-car-pi"></span>
+              <div id="menu-car-name" class="plate-name">Bavaria M4 GT</div>
+            </div>
+            <div id="menu-car-meta" class="plate-meta">Sport Sedan · Balanced</div>
           </div>
-          <div id="menu-car-meta" class="plate-meta">Sport Sedan · Balanced</div>
+
+          <div class="fn-mode-selector" id="lobby-mode-chips">
+            <button class="fn-mode-chip active" data-mode="battleroyale">⚡ Battle Royale</button>
+            <button class="fn-mode-chip" data-mode="race">🏁 Rocket Race</button>
+            <button class="fn-mode-chip" data-mode="online">🌐 Online Squad</button>
+            <button class="fn-mode-chip" data-mode="timetrial">⏱ Time Trial</button>
+            <button class="fn-mode-chip" data-mode="freeroam">🗺 Free Roam</button>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+            <button id="btn-nav-play" class="fn-sub-cta">Change Map / Setup ⚙</button>
+            <button id="btn-quick-drop" class="fn-play-cta"><span>PLAY!</span></button>
+          </div>
         </div>
       </div>
 
       <footer class="menu-footer">
-        <span id="menu-footer-controls">Drive: WASD / Arrows · Drift: Space · Nitro: Shift · Cam: C · Photo: P · Xbox Controller Supported</span>
-        <span id="menu-footer-secondary">Reset Car: R · Pause: Esc</span>
+        <span id="menu-footer-controls">Drive: WASD · Fire: Click / F · Jump: E · Build: Z Wall / X Ramp / V Pad · Hotbar: 1-5 · Emote: B · Nitro: Shift</span>
+        <span id="menu-footer-secondary">Cam: C · Photo: P · Reset: R · Pause: Esc</span>
       </footer>
     </section>
 
-    <!-- RACE SETUP -->
+    <!-- MATCH & RACE SETUP -->
     <section id="screen-setup" class="screen panel-screen">
       <div class="panel-header">
-        <h2>Race Setup</h2>
+        <h2>Match Setup &amp; Drop Map</h2>
         <div class="panel-header-right">
-          <span class="profile-stat">Coins <strong id="setup-coins" class="tabular">0</strong></span>
-          <button id="btn-setup-back" class="btn-back">Back to Menu</button>
+          <span class="fn-vbucks-pill"><span class="fn-v-badge">V</span><strong id="setup-coins" class="tabular">0</strong></span>
+          <button id="btn-setup-back" class="btn-back">Back to Lobby</button>
         </div>
       </div>
 
       <div class="setup-grid">
         <div class="setup-col">
           <div class="section-block">
-            <div class="section-label">Mode</div>
+            <div class="section-label">Game Mode</div>
             <div class="seg-row" id="setup-modes">
-              <button class="seg-btn active" data-mode="race">Grid Race (8 Cars)</button>
-              <button class="seg-btn" data-mode="timetrial">Time Trial (Ghost)</button>
-              <button class="seg-btn" data-mode="freeroam">Free Roam</button>
-              <button class="seg-btn" data-mode="online">Online Race</button>
+              <button class="seg-btn active" data-mode="battleroyale">⚡ Battle Royale (16 Cars)</button>
+              <button class="seg-btn" data-mode="race">🏁 Rocket Race (8 Cars)</button>
+              <button class="seg-btn" data-mode="timetrial">⏱ Time Trial (Ghost)</button>
+              <button class="seg-btn" data-mode="freeroam">🗺 Free Roam &amp; Build</button>
+              <button class="seg-btn" data-mode="online">🌐 Online Multiplayer</button>
             </div>
           </div>
 
@@ -2398,7 +2958,7 @@
           </div>
 
           <div class="section-block">
-            <div class="section-label">Select Circuit</div>
+            <div class="section-label">Select Drop Zone / Circuit</div>
             <div class="track-cards" id="setup-tracks"></div>
           </div>
 
@@ -2420,30 +2980,30 @@
 
         <div class="setup-col">
           <div class="section-block" style="flex:1;">
-            <div class="section-label">Select Car</div>
+            <div class="section-label">Select Vehicle</div>
             <div class="setup-car-list" id="setup-cars"></div>
             <div id="setup-car-stats" class="stat-rows" style="margin-top:8px;"></div>
           </div>
 
           <div class="setup-summary">
             <div>
-              <div style="font-size:0.8rem; color:var(--text-muted);">Ready on Grid</div>
-              <div id="setup-summary-text" style="font-weight:700; font-size:0.98rem;">City Streets · 3 Laps · Medium</div>
+              <div style="font-size:0.8rem; color:var(--text-muted);">Ready to Deploy</div>
+              <div id="setup-summary-text" style="font-weight:700; font-size:0.98rem;">City Streets · Battle Royale</div>
             </div>
-            <button id="btn-start-race" class="btn-primary btn-launch">Start Race</button>
+            <button id="btn-start-race" class="btn-primary btn-launch">Launch Match</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- GARAGE -->
+    <!-- LOCKER (GARAGE & FORTNITE COSMETICS) -->
     <section id="screen-garage" class="screen panel-screen">
       <div class="panel-header">
-        <h2>Garage &amp; Customization</h2>
+        <h2>Locker &amp; Vehicle Loadout</h2>
         <div class="panel-header-right">
-          <span class="profile-stat">Coins <strong id="garage-coins" class="tabular">0</strong></span>
+          <span class="fn-vbucks-pill"><span class="fn-v-badge">V</span><strong id="garage-coins" class="tabular">0</strong></span>
           <span class="profile-stat">Wins <strong id="garage-wins" class="tabular">0</strong></span>
-          <button id="btn-garage-back" class="btn-back">Back to Menu</button>
+          <button id="btn-garage-back" class="btn-back">Back to Lobby</button>
         </div>
       </div>
 
@@ -2456,6 +3016,7 @@
           <div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <span id="garage-selected-pi"></span>
+              <span id="garage-selected-rarity"></span>
               <div id="garage-selected-name" style="font-family:var(--font-display); font-style:italic; text-transform:uppercase; font-size:1.55rem; font-weight:800;">Bavaria M4 GT</div>
             </div>
             <div id="garage-selected-desc" style="font-size:0.84rem; color:var(--text-muted); margin-top:4px;">Balanced sport sedan</div>
@@ -2469,8 +3030,20 @@
 
           <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; flex-direction:column; gap:14px;">
             <div>
-              <div class="section-label" style="margin-bottom:8px;">Paint Finish</div>
+              <div class="section-label" style="margin-bottom:8px;">Wrap / Paint Finish</div>
               <div class="swatch-grid" id="garage-paints"></div>
+            </div>
+            <div>
+              <div class="section-label" style="margin-bottom:8px;">Boost Contrail</div>
+              <div class="option-grid" id="garage-trails"></div>
+            </div>
+            <div>
+              <div class="section-label" style="margin-bottom:8px;">Combat Weapon Mod</div>
+              <div class="option-grid" id="garage-mods"></div>
+            </div>
+            <div>
+              <div class="section-label" style="margin-bottom:8px;">Victory Emote (Press B)</div>
+              <div class="option-grid" id="garage-emotes"></div>
             </div>
             <div>
               <div class="section-label" style="margin-bottom:8px;">Wheel Design</div>
@@ -2485,26 +3058,66 @@
       </div>
     </section>
 
-    <!-- SHOP -->
+    <!-- ITEM SHOP -->
     <section id="screen-shop" class="screen panel-screen">
       <div class="panel-header">
-        <h2>Performance &amp; Car Shop</h2>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <h2>Item Shop</h2>
+          <span class="fn-season-tag" style="font-size:0.78rem;">DAILY REFRESH IN <strong id="shop-countdown" class="tabular" style="color:#fde047; margin-left:4px;">--h --m --s</strong></span>
+        </div>
         <div class="panel-header-right">
-          <span class="profile-stat">Credits <strong id="shop-coins" class="tabular" style="color:#fbbf24;">0</strong></span>
-          <button id="btn-shop-back" class="btn-back">Back to Menu</button>
+          <span class="fn-vbucks-pill"><span class="fn-v-badge">V</span><strong id="shop-coins" class="tabular">0</strong></span>
+          <button id="btn-shop-back" class="btn-back">Back to Lobby</button>
         </div>
       </div>
 
       <div class="shop-toolbar">
         <div class="seg-row shop-tabs" id="shop-tabs">
-          <button class="seg-btn active" data-tab="upgrades">Performance Upgrades</button>
-          <button class="seg-btn" data-tab="cars">Dealership Cars</button>
-          <button class="seg-btn" data-tab="finishes">Custom Finishes</button>
+          <button class="seg-btn active" data-tab="featured">⭐ Featured &amp; Mods</button>
+          <button class="seg-btn" data-tab="upgrades">Performance Upgrades</button>
+          <button class="seg-btn" data-tab="cars">Vehicles</button>
+          <button class="seg-btn" data-tab="finishes">Wraps &amp; Finishes</button>
         </div>
         <div id="shop-feedback" class="shop-status-msg" role="status" aria-live="polite"></div>
       </div>
 
       <div id="shop-grid" class="shop-grid"></div>
+    </section>
+
+    <!-- BATTLE PASS -->
+    <section id="screen-battlepass" class="screen panel-screen">
+      <div class="panel-header">
+        <h2>Chapter 6 Battle Pass</h2>
+        <div class="panel-header-right">
+          <span class="fn-vbucks-pill"><span class="fn-v-badge">V</span><strong id="bp-coins" class="tabular">0</strong></span>
+          <button id="btn-bp-back" class="btn-back">Back to Lobby</button>
+        </div>
+      </div>
+
+      <div class="bp-header-card">
+        <div>
+          <div class="fn-season-tag" style="margin-bottom:6px;">SEASON REWARDS TRACK · 10 TIERS</div>
+          <div style="font-family:var(--font-display); font-style:italic; font-size:1.65rem; font-weight:900;">LEVEL <span id="bp-level-big" style="color:#fde047;">1</span> · <span id="bp-xp-total" class="tabular">0</span> TOTAL XP</div>
+          <div style="font-size:0.84rem; color:#cbd5e1; margin-top:4px;">Earn XP from Battle Royale eliminations, surviving Storm circles, completing Quests, and winning races to claim V-Bucks, Boost Contrails, Wraps, and Victory Emotes.</div>
+        </div>
+        <div id="bp-feedback" style="font-weight:800; color:#4ade80; font-size:0.9rem;"></div>
+      </div>
+
+      <div id="bp-grid" class="bp-grid"></div>
+    </section>
+
+    <!-- QUESTS -->
+    <section id="screen-quests" class="screen panel-screen">
+      <div class="panel-header">
+        <h2>Daily &amp; Season Quests</h2>
+        <div class="panel-header-right">
+          <span class="fn-vbucks-pill"><span class="fn-v-badge">V</span><strong id="quests-coins" class="tabular">0</strong></span>
+          <button id="btn-quests-back" class="btn-back">Back to Lobby</button>
+        </div>
+      </div>
+
+      <div id="quests-feedback" class="shop-status-msg" style="margin-bottom:8px;"></div>
+      <div id="quests-grid" class="quests-grid"></div>
     </section>
 
     <!-- LEADERBOARD -->
@@ -2702,8 +3315,73 @@
         </div>
       </div>
 
+      <!-- FORTNITE BATTLE ROYALE TOP STRIP (ALIVE, ELIMS, STORM TIMER) -->
+      <div id="fn-br-top-strip">
+        <div class="fn-hud-pill">👥 ALIVE <span id="fn-hud-alive" style="color:#fde047;">16</span></div>
+        <div class="fn-hud-pill">🎯 ELIMS <span id="fn-hud-elims" style="color:#38bdf8;">0</span></div>
+        <div class="fn-hud-pill storm-pill">⚡ <span id="fn-hud-storm">STORM 0:16</span></div>
+      </div>
+
+      <div id="fn-bus-banner">🚌 BATTLE BUS FLYOVER — DEPLOYING ONTO REAL-LIFE CIRCUIT!</div>
       <div id="countdown-banner">3</div>
       <div id="alert-banner">WRONG WAY</div>
+
+      <!-- LIVE KILL FEED -->
+      <div id="fn-killfeed"></div>
+
+      <!-- FORTNITE BATTLE ROYALE BOTTOM-CENTER VITALS, MATERIALS, BUILD & HOTBAR -->
+      <div id="fn-br-bottom-center">
+        <div class="fn-mats-bar">
+          <span class="fn-mat-pill active" id="fn-mat-wood" data-mat="wood" style="color:#d97706;">🪵 <span id="fn-wood-val">120</span></span>
+          <span class="fn-mat-pill" id="fn-mat-brick" data-mat="brick" style="color:#f87171;">🧱 <span id="fn-brick-val">80</span></span>
+          <span class="fn-mat-pill" id="fn-mat-metal" data-mat="metal" style="color:#94a3b8;">⚙ <span id="fn-metal-val">60</span></span>
+          <div class="fn-build-btns">
+            <button class="fn-build-btn" id="btn-fn-wall" title="Build Wall (Z)">[Z] Wall</button>
+            <button class="fn-build-btn" id="btn-fn-ramp" title="Build Launch Ramp (X)">[X] Ramp</button>
+            <button class="fn-build-btn" id="btn-fn-pad" title="Build Shield Pad (V)">[V] Pad</button>
+            <button class="fn-build-btn" id="btn-fn-jump" title="Thruster Jump (E)">[E] Jump</button>
+          </div>
+        </div>
+
+        <div class="fn-vitals-wrap" id="fn-vitals-box">
+          <div class="fn-vital-row">
+            <div id="fn-shield-fill" class="fn-vital-fill shield" style="width:50%;"></div>
+            <div class="fn-vital-text"><span>SHIELD</span><span id="fn-shield-txt">50 / 100</span></div>
+          </div>
+          <div class="fn-vital-row">
+            <div id="fn-hp-fill" class="fn-vital-fill hp" style="width:100%;"></div>
+            <div class="fn-vital-text"><span>HEALTH</span><span id="fn-hp-txt">100 / 100</span></div>
+          </div>
+        </div>
+
+        <div class="fn-hotbar-row" id="fn-hotbar">
+          <button class="fn-slot active" data-slot="1" id="fn-slot-1">
+            <span class="fn-slot-key">1</span>
+            <span class="fn-slot-icon">🔫</span>
+            <span class="fn-slot-label" id="fn-slot-1-lbl">Turret</span>
+          </button>
+          <button class="fn-slot" data-slot="2" id="fn-slot-2">
+            <span class="fn-slot-key">2</span>
+            <span class="fn-slot-icon">🚀</span>
+            <span class="fn-slot-label" id="fn-slot-2-lbl">RPG x6</span>
+          </button>
+          <button class="fn-slot" data-slot="3" id="fn-slot-3">
+            <span class="fn-slot-key">3</span>
+            <span class="fn-slot-icon">⚡</span>
+            <span class="fn-slot-label">Jump</span>
+          </button>
+          <button class="fn-slot" data-slot="4" id="fn-slot-4">
+            <span class="fn-slot-key">4</span>
+            <span class="fn-slot-icon">🧪</span>
+            <span class="fn-slot-label" id="fn-slot-4-lbl">Shield x2</span>
+          </button>
+          <button class="fn-slot" data-slot="5" id="fn-slot-5">
+            <span class="fn-slot-key">5</span>
+            <span class="fn-slot-icon">🩹</span>
+            <span class="fn-slot-label" id="fn-slot-5-lbl">Med x1</span>
+          </button>
+        </div>
+      </div>
 
       <div class="hud-bottom-left">
         <div class="hud-metric">
@@ -2711,17 +3389,17 @@
           <span id="hud-total-time" class="tabular" style="font-weight:700;">00:00.00</span>
         </div>
         <div class="hud-metric">
-          <span class="hud-label">Credits</span>
-          <span id="hud-coins" class="tabular" style="font-weight:800; color:#fbbf24;">0 Cr</span>
+          <span class="hud-label">V-Bucks</span>
+          <span id="hud-coins" class="tabular" style="font-weight:800; color:#38bdf8;">0 V</span>
         </div>
         <div class="hud-metric">
-          <span class="hud-label">Track</span>
+          <span class="hud-label">Zone</span>
           <span id="hud-track-name" style="font-weight:700;">City Streets</span>
         </div>
       </div>
 
       <div class="hud-controls-hint" id="hud-hint-bar">
-        W/S Gas &amp; Brake · A/D Steer · Space Drift · Shift Nitro · C Cam · P Photo · R Reset
+        WASD Drive · Click/F Fire · E Jump · Z Wall · X Ramp · V Pad · 1-5 Hotbar · B Emote · Shift Nitro · Space Drift
       </div>
 
       <div class="hud-bottom-right">
@@ -2859,6 +3537,29 @@
 
   <script type="module">
     import { RealLifeRenderer, buildTrackWorldData, clamp, damp } from '/src/photoEngine.ts';
+    import {
+      RARITIES,
+      getCarRarity,
+      LOCKER_TRAILS,
+      LOCKER_EMOTES,
+      LOCKER_WEAPON_MODS,
+      BATTLE_PASS_TIERS,
+      FORTNITE_QUESTS,
+      ensureFortniteSave,
+      getBattlePassLevel,
+      getShopCountdownText,
+      FORTNITE_BOT_NAMES
+    } from '/src/fortniteData.ts';
+    import {
+      createEmptyFortniteState,
+      initBattleRoyaleMatch,
+      triggerCarJump,
+      placeBuildStructure,
+      useConsumableSlot,
+      fireWeapon,
+      applyCombatDamage,
+      stepFortniteSystem
+    } from '/src/fortniteEngine.ts';
     import { OnlineRoom, generateRoomCode, normalizeRoomCode, isOnlineConfigured, fetchPublicRooms } from '/src/online.ts';
     import { fetchTopTrackRecords, submitTrackRecord, GAME_TRACKS, isLeaderboardConfigured } from '/src/leaderboard.ts';
     import {
@@ -3811,9 +4512,147 @@
           setTimeout(() => this.playBeep(f, 0.35), i * 110);
         });
       }
+
+      playFortniteSfx(kind, intensity = 1) {
+        if (!this.started || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (kind === 'gun') {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.065);
+          g.gain.setValueAtTime(0.16, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(g); g.connect(this.master);
+          osc.start(now); osc.stop(now + 0.075);
+        } else if (kind === 'rocket') {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.24);
+          g.gain.setValueAtTime(0.24, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(g); g.connect(this.master);
+          osc.start(now); osc.stop(now + 0.29);
+        } else if (kind === 'explosion') {
+          this.playCrash(Math.max(0.85, intensity));
+        } else if (kind === 'hitmarker') {
+          this.playBeep(1520, 0.055);
+        } else if (kind === 'shield_break') {
+          [1480, 1120, 820].forEach((f, i) => setTimeout(() => this.playBeep(f, 0.09), i * 35));
+        } else if (kind === 'slurp' || kind === 'heal') {
+          const base = kind === 'slurp' ? 420 : 340;
+          [base, base * 1.25, base * 1.5, base * 1.85].forEach((f, i) => setTimeout(() => this.playBeep(f, 0.11), i * 65));
+        } else if (kind === 'chest' || kind === 'supply_drop') {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => setTimeout(() => this.playBeep(f, 0.16), i * 75));
+        } else if (kind === 'build') {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
+          g.gain.setValueAtTime(0.18, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(g); g.connect(this.master);
+          osc.start(now); osc.stop(now + 0.095);
+        } else if (kind === 'jump') {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(175, now);
+          osc.frequency.exponentialRampToValueAtTime(640, now + 0.22);
+          g.gain.setValueAtTime(0.24, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(g); g.connect(this.master);
+          osc.start(now); osc.stop(now + 0.25);
+        } else if (kind === 'land') {
+          this.playCrash(0.32 * intensity);
+        } else if (kind === 'storm') {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(98, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.45);
+          g.gain.setValueAtTime(0.22, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.connect(g); g.connect(this.master);
+          osc.start(now); osc.stop(now + 0.5);
+        } else if (kind === 'elim') {
+          [659.25, 880, 1318.5].forEach((f, i) => setTimeout(() => this.playBeep(f, 0.14), i * 60));
+        } else if (kind === 'victory_royale') {
+          this.playVictoryCheer();
+          [587.33, 739.99, 880, 1174.66].forEach((f, i) => setTimeout(() => this.playBeep(f, 0.45), 320 + i * 120));
+        } else if (kind === 'emote') {
+          [440, 554.37, 659.25, 880, 659.25, 880].forEach((f, i) => setTimeout(() => this.playBeep(f, 0.12), i * 90));
+        }
+      }
     }
 
     const audio = new SoundEngine();
+
+    // Ensure Fortnite progression slice exists in saveData
+    ensureFortniteSave(saveData);
+    const fortniteState = createEmptyFortniteState();
+
+    function getEquippedTrail() {
+      const fn = ensureFortniteSave(saveData);
+      return LOCKER_TRAILS.find(t => t.id === fn.equippedTrail) || LOCKER_TRAILS[0];
+    }
+
+    function getEquippedWeaponMod() {
+      const fn = ensureFortniteSave(saveData);
+      return LOCKER_WEAPON_MODS.find(m => m.id === fn.equippedMod) || LOCKER_WEAPON_MODS[0];
+    }
+
+    function getEquippedEmote() {
+      const fn = ensureFortniteSave(saveData);
+      return LOCKER_EMOTES.find(e => e.id === fn.equippedEmote) || LOCKER_EMOTES[0];
+    }
+
+    function trackQuestProgress(statKey, delta = 1) {
+      const fn = ensureFortniteSave(saveData);
+      const prev = fn.questProgress[statKey] || 0;
+      fn.questProgress[statKey] = prev + delta;
+      for (const q of FORTNITE_QUESTS) {
+        if (q.statKey === statKey && prev < q.target && fn.questProgress[statKey] >= q.target && !fn.questClaimed.includes(q.id)) {
+          showBanner(`⭐ QUEST COMPLETE: ${q.title.toUpperCase()}! CLAIM IN QUESTS!`, true, 2.4);
+        }
+      }
+      persistSave();
+    }
+
+    function triggerPlayerEmote() {
+      if (!game.player || game.screen !== 'race') return;
+      const em = getEquippedEmote();
+      const fn = ensureFortniteSave(saveData);
+      fortniteState.emoteTimer = 2.6;
+      fortniteState.emoteLabel = em.id === 'emote_crown'
+        ? `${em.badge} ${fn.crowns} VICTORY CROWNS!`
+        : `${em.badge} ${em.name.toUpperCase()}!`;
+      audio.playFortniteSfx('emote', 1.0);
+    }
+
+    const fortniteCallbacks = {
+      onSound: (sfx, intensity = 1) => audio.playFortniteSfx(sfx, intensity),
+      onBanner: (text, isPos = true, dur = 1.6) => showBanner(text, isPos, dur),
+      onQuestProgress: (statKey, delta = 1) => trackQuestProgress(statKey, delta),
+      onPlayerElimination: () => {
+        const fn = ensureFortniteSave(saveData);
+        fn.elimsTotal = (fn.elimsTotal || 0) + 1;
+        persistSave();
+      },
+      onAwardVbucks: (amount, xp) => {
+        saveData.coins += amount;
+        saveData.xp += xp;
+        game.sessionCoins += amount;
+        persistSave();
+      },
+      onMatchEnd: (victory, placement) => {
+        finishBattleRoyaleMatch(victory, placement);
+      }
+    };
 
     // =========================================================================
     // 3. REAL-LIFE PHOTOGRAPHIC 2D CANVAS ENGINE
@@ -3881,11 +4720,11 @@
     // 7. RACE STATE, CAR PHYSICS, AI, GHOST & CAMERAS
     // =========================================================================
     const game = {
-      screen: 'menu', // menu | setup | garage | leaderboard | settings | race | pause | photo | results
-      mode: 'race',   // race | timetrial | freeroam
+      screen: 'menu', // menu | setup | garage | shop | battlepass | quests | leaderboard | friends | settings | race | pause | photo | results
+      mode: 'battleroyale', // battleroyale | race | timetrial | freeroam | online
       laps: 3,
       difficulty: 'medium',
-      cameraMode: 0,  // 0: Chase Road, 1: Cockpit POV, 2: Aerial Drone 2D
+      cameraMode: 0,  // 0: Chase Road, 1: Cockpit POV, 2: Aerial Drone 3D
       countdown: 0,
       countdownStep: 4,
       raceActive: false,
@@ -4275,6 +5114,30 @@
           game.cars.push(player);
           game.player = player;
         }
+      } else if (game.mode === 'battleroyale') {
+        // 15 Fortnite Battle Royale AI contenders distributed around the circuit + Player
+        const brCars = selectAIGridCars(playerCarDef, game.difficulty, 15);
+        const N = activeTrackData.samples.length;
+        for (let i = 0; i < 15; i++) {
+          const aiDef = brCars[i % brCars.length];
+          const aiColor = PAINT_COLORS[(i * 2 + 1) % PAINT_COLORS.length].hex;
+          const aiCustom = { color: aiColor, wheels: WHEEL_STYLES[i % 4].id, spoiler: SPOILER_STYLES[(i + 1) % 4].id };
+          const botName = FORTNITE_BOT_NAMES[i % FORTNITE_BOT_NAMES.length];
+          const ai = createCarActor(aiDef, aiCustom, false, botName, i % 8);
+          // Spread bots around the track so combat erupts immediately and continuously!
+          const sIdx = Math.floor(((i + 1) / 16) * N) % N;
+          const sp = activeTrackData.samples[sIdx];
+          const lat = (i % 2 === 0 ? -1 : 1) * Math.min(4.2, activeTrackData.halfW * 0.42);
+          ai.x = sp.pos.x + sp.right.x * lat;
+          ai.z = sp.pos.z + sp.right.z * lat;
+          ai.heading = Math.atan2(sp.tangent.x, sp.tangent.z);
+          ai.trackIdx = sIdx;
+          ai.s = sp.s;
+          game.cars.push(ai);
+        }
+        const player = createCarActor(playerCarDef, playerCustom, true, 'YOU', 0);
+        game.cars.push(player);
+        game.player = player;
       } else if (game.mode === 'race') {
         // 7 competitive PI-matched AI opponents + Player starting P8
         const aiGridCars = selectAIGridCars(playerCarDef, game.difficulty, 7);
@@ -4306,6 +5169,9 @@
         }
       }
 
+      // Initialize Fortnite Battle Royale / Jump / Build state for every match
+      initBattleRoyaleMatch(fortniteState, activeTrackData, game.cars, game.mode === 'battleroyale');
+
       game.totalTime = 0;
       game.lapStartTime = 0;
       game.currentLapTime = 0;
@@ -4319,6 +5185,10 @@
         game.countdown = 0;
         game.raceActive = true;
         document.getElementById('countdown-banner').style.display = 'none';
+      } else if (game.mode === 'battleroyale') {
+        game.countdown = 2.6;
+        game.countdownStep = 3;
+        game.raceActive = false;
       } else {
         game.countdown = onlineStart
           ? clamp((onlineStart.startAt - Date.now()) / 1000, 0.05, 6)
@@ -4350,7 +5220,7 @@
       // Finish line crossing (from >= 0.85 to <= 0.15)
       if (oldS > 0.85 && newS < 0.15 && (car.checkpoints === 7)) {
         car.checkpoints = 0;
-        if (car.isPlayer && game.mode !== 'freeroam') {
+        if (car.isPlayer && game.mode !== 'freeroam' && game.mode !== 'battleroyale') {
           const lapTime = game.totalTime - game.lapStartTime;
           game.lapStartTime = game.totalTime;
           if (lapTime > 4) {
@@ -4442,11 +5312,63 @@
       });
     }
 
+    function finishBattleRoyaleMatch(victory, placement) {
+      game.raceActive = false;
+      audio.updateDrive(false, 0, 0, 0, false);
+
+      const fn = ensureFortniteSave(saveData);
+      const vbucks = victory ? 1200 : Math.max(150, (17 - placement) * 55 + fortniteState.elims * 50);
+      const xp = victory ? 1100 : Math.max(180, (17 - placement) * 50 + fortniteState.elims * 95);
+
+      saveData.coins += vbucks;
+      saveData.xp += xp;
+      let newUnlocks = [];
+      if (victory) {
+        saveData.wins += 1;
+        fn.crowns = (fn.crowns || 0) + 1;
+        newUnlocks = syncWinUnlocks();
+      }
+      persistSave();
+
+      const titleEl = document.getElementById('res-title');
+      titleEl.textContent = victory ? '👑 VICTORY ROYALE!' : `ELIMINATED · #${placement} PLACE`;
+      titleEl.classList.toggle('victory-royale-title', victory);
+      document.getElementById('res-record').textContent = victory ? '👑 +1 VICTORY CROWN' : `${fortniteState.elims} ELIMINATIONS`;
+      document.getElementById('res-pos').textContent = `#${placement} / ${fortniteState.totalContenders}`;
+      document.getElementById('res-total').textContent = formatTime(game.totalTime);
+      document.getElementById('res-best').textContent = `${fortniteState.elims} Elims`;
+      document.getElementById('res-rewards').textContent = `+${vbucks} V-Bucks · +${xp} XP`;
+
+      const unlockEl = document.getElementById('res-unlock-msg');
+      if (newUnlocks.length > 0) {
+        unlockEl.style.display = 'block';
+        unlockEl.textContent = `New Locker Vehicle Unlocked: ${newUnlocks.join(', ')}`;
+      } else {
+        unlockEl.style.display = 'none';
+      }
+
+      const tbody = document.getElementById('res-tbody');
+      tbody.innerHTML = '';
+      const sorted = [...game.cars].sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || (b.hp + b.shield) - (a.hp + a.shield));
+      sorted.slice(0, 10).forEach((c, i) => {
+        const tr = document.createElement('tr');
+        if (c.isPlayer) tr.style.background = 'rgba(250, 204, 21, 0.18)';
+        tr.innerHTML = `
+          <td class="tabular" style="font-weight:700;">#${i + 1}</td>
+          <td style="font-weight:${c.isPlayer ? 800 : 500};">${c.name}</td>
+          <td><span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">${renderPIBadge(c.carDef)}<span>${c.carDef.name}</span></span></td>
+          <td class="tabular">${c.eliminated ? 'ELIMINATED' : `ALIVE (${Math.round(c.hp)} HP)`}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      showScreen('results');
+    }
+
     function finishRace() {
       game.raceActive = false;
       audio.updateDrive(false, 0, 0, 0, false);
 
-      // Estimate remaining AI finish times so standings table is complete
       const standings = getStandings();
       const playerRank = standings.findIndex(c => c.isPlayer) + 1;
       const coins = playerRank === 1 ? 1000 : playerRank === 2 ? 750 : playerRank === 3 ? 500 : 250;
@@ -4457,26 +5379,29 @@
       let newUnlocks = [];
       if (playerRank === 1) {
         saveData.wins += 1;
+        ensureFortniteSave(saveData).crowns = (ensureFortniteSave(saveData).crowns || 0) + 1;
+        trackQuestProgress('wins', 1);
         newUnlocks = syncWinUnlocks();
-        audio.playVictoryCheer();
+        audio.playFortniteSfx('victory_royale', 1.0);
       } else {
         audio.playBeep(660, 0.25);
       }
       persistSave();
 
-      document.getElementById('res-title').textContent =
-        playerRank === 1 ? '1st Place Victory' : `${ordinal(playerRank)} Place Finish`;
+      const titleEl = document.getElementById('res-title');
+      titleEl.textContent = playerRank === 1 ? '👑 VICTORY ROYALE!' : `${ordinal(playerRank)} Place Finish`;
+      titleEl.classList.toggle('victory-royale-title', playerRank === 1);
       document.getElementById('res-pos').textContent = `${ordinal(playerRank)} / 8`;
       document.getElementById('res-total').textContent = formatTime(game.totalTime);
       document.getElementById('res-best').textContent = formatTime(game.bestSessionLap);
       document.getElementById('res-rewards').textContent = game.sessionCoins > 0
-        ? `+${coins} Cr (+${game.sessionCoins} Coins) · +${xp} XP`
-        : `+${coins} Cr · +${xp} XP`;
+        ? `+${coins} V (+${game.sessionCoins} V) · +${xp} XP`
+        : `+${coins} V-Bucks · +${xp} XP`;
 
       const unlockEl = document.getElementById('res-unlock-msg');
       if (newUnlocks.length > 0) {
         unlockEl.style.display = 'block';
-        unlockEl.textContent = `New Car Unlocked: ${newUnlocks.join(', ')}`;
+        unlockEl.textContent = `New Locker Vehicle Unlocked: ${newUnlocks.join(', ')}`;
       } else {
         unlockEl.style.display = 'none';
       }
@@ -5023,13 +5948,14 @@
               audio.playBoostPad();
               rumblePad(0.65, 0.85, 180, 35);
               showBanner('TURBO BOOST!', true, 1.0);
+              trackQuestProgress('boostPads', 1);
             }
             break;
           }
         }
       }
 
-      // Coin pickups (extra cash for player)
+      // Coin / V-Buck pickups
       const coinList = activeTrackData.coinPickups;
       if (car.isPlayer && coinList) {
         for (let cI = 0; cI < coinList.length; cI++) {
@@ -5045,7 +5971,7 @@
             persistSave();
             audio.playCoinPickup();
             rumblePad(0.28, 0.45, 95, 25);
-            showBanner(`+${coin.value} COINS!`, true, 0.9);
+            showBanner(`+${coin.value} V-BUCKS!`, true, 0.9);
           }
         }
       }
@@ -5055,7 +5981,7 @@
       car.latSpeedVisual = damp(car.latSpeedVisual, clamp(latSpeed * 0.004, -0.045, 0.045), 10, dt);
       car.braking = brake > 0 || handbrake;
 
-      if (car.drifting && Math.random() < 0.72) {
+      if (car.drifting && (car.y || 0) < 0.35 && Math.random() < 0.72) {
         const rearX = car.x - nFwdX * 1.5;
         const rearZ = car.z - nFwdZ * 1.5;
         spawnSmoke(rearX + nLeftX * 0.75, 0.25, rearZ + nLeftZ * 0.75, -car.vx * 0.12, -car.vz * 0.12);
@@ -5067,9 +5993,12 @@
       const cars = game.cars;
       const minDist = 2.6;
       const upgArmorMult = Math.max(0.3, 1 - ((saveData.upgrades && saveData.upgrades.armor) || 0) * 0.22);
+      const wMod = getEquippedWeaponMod();
       for (let i = 0; i < cars.length; i++) {
         for (let j = i + 1; j < cars.length; j++) {
           const a = cars[i], b = cars[j];
+          if (a.eliminated || b.eliminated) continue;
+          if (Math.abs((a.y || 0) - (b.y || 0)) > 2.2) continue;
           const dx = b.x - a.x;
           const dz = b.z - a.z;
           const d2 = dx * dx + dz * dz;
@@ -5092,8 +6021,17 @@
                 const impact = Math.min(1, Math.abs(relNormal) / 35);
                 audio.playCrash(impact);
                 rumblePad(impact * 0.85, impact * 0.55, 150, 75);
-                if (a.isPlayer) a.damage = Math.min(100, a.damage + Math.abs(relNormal) * 0.55 * upgArmorMult);
-                if (b.isPlayer) b.damage = Math.min(100, b.damage + Math.abs(relNormal) * 0.55 * upgArmorMult);
+                if (fortniteState.enabled && Math.abs(relNormal) > 7) {
+                  const ramDmg = Math.round(Math.abs(relNormal) * 1.15 * wMod.ramMult);
+                  if (a.isPlayer && !b.isPlayer) {
+                    applyCombatDamage(b, ramDmg, 'YOU', true, 'Nitro Ram', fortniteState, fortniteCallbacks, a.x, a.z);
+                  } else if (b.isPlayer && !a.isPlayer) {
+                    applyCombatDamage(a, ramDmg, 'YOU', true, 'Nitro Ram', fortniteState, fortniteCallbacks, b.x, b.z);
+                  }
+                } else {
+                  if (a.isPlayer) a.damage = Math.min(100, a.damage + Math.abs(relNormal) * 0.55 * upgArmorMult);
+                  if (b.isPlayer) b.damage = Math.min(100, b.damage + Math.abs(relNormal) * 0.55 * upgArmorMult);
+                }
               }
             }
           }
@@ -5145,13 +6083,29 @@
     }
 
     function updateHudStatic() {
+      const isBR = game.mode === 'battleroyale';
       const isFree = game.mode === 'freeroam';
       const isTT = game.mode === 'timetrial';
-      document.getElementById('hud-pos-box').style.display = (isFree || isTT) ? 'none' : 'flex';
-      document.getElementById('hud-lap-box').style.display = isFree ? 'none' : 'flex';
+      document.getElementById('hud-pos-box').style.display = (isFree || isTT || isBR) ? 'none' : 'flex';
+      document.getElementById('hud-lap-box').style.display = (isFree || isBR) ? 'none' : 'flex';
       document.getElementById('hud-track-name').textContent = activeTrackData.def.name;
       const coinsEl = document.getElementById('hud-coins');
-      if (coinsEl) coinsEl.textContent = `${saveData.coins.toLocaleString()} Cr`;
+      if (coinsEl) coinsEl.textContent = `${saveData.coins.toLocaleString()} V`;
+
+      const brTop = document.getElementById('fn-br-top-strip');
+      const brBot = document.getElementById('fn-br-bottom-center');
+      const brKf = document.getElementById('fn-killfeed');
+      const brVitals = document.getElementById('fn-vitals-box');
+      const brHotbar = document.getElementById('fn-hotbar');
+      if (brTop) brTop.style.display = isBR ? 'flex' : 'none';
+      if (brKf) brKf.style.display = isBR ? 'flex' : 'none';
+      if (brBot) brBot.style.display = (isBR || isFree) ? 'flex' : 'none';
+      if (brVitals) brVitals.style.display = isBR ? 'flex' : 'none';
+      if (brHotbar) brHotbar.style.display = isBR ? 'flex' : 'none';
+
+      const hintBar = document.getElementById('hud-hint-bar');
+      if (hintBar) hintBar.style.display = (isBR || isFree) ? 'none' : 'block';
+
       updateTouchVisibility();
     }
 
@@ -5185,7 +6139,7 @@
         80 + (z - mmBounds.cz) * mmBounds.scale
       ];
 
-      // Outer dark ribbon + crisp Forza white racing track outline
+      // Outer dark ribbon + crisp white racing track outline
       const samps = activeTrackData.samples;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -5203,6 +6157,50 @@
       ctx.lineWidth = 4;
       ctx.stroke();
 
+      // Fortnite Storm Overlay + White Safe Zone Circle on Minimap
+      if (fortniteState.enabled && fortniteState.storm.active) {
+        const [scx, scz] = toMM(fortniteState.storm.centerX, fortniteState.storm.centerZ);
+        const curR = fortniteState.storm.currentRadius * mmBounds.scale;
+        const tgtR = fortniteState.storm.targetRadius * mmBounds.scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(80, 80, 78, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.beginPath();
+        ctx.rect(0, 0, 160, 160);
+        ctx.arc(scx, scz, Math.max(2, curR), 0, Math.PI * 2, true);
+        ctx.fillStyle = 'rgba(139, 92, 246, 0.36)';
+        ctx.fill();
+        // Current Storm Wall Ring (purple)
+        ctx.beginPath();
+        ctx.arc(scx, scz, Math.max(2, curR), 0, Math.PI * 2);
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Next Safe Zone Circle (white dashed)
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(scx, scz, Math.max(2, tgtR), 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        // Loot Chests & Supply Drops on Minimap
+        for (const item of fortniteState.loot) {
+          if (item.opened) continue;
+          const [lx, lz] = toMM(item.x, item.z);
+          if (item.kind === 'supply_drop') {
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(lx, lz, 4.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.5; ctx.stroke();
+          } else if (item.kind === 'chest') {
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(lx - 2, lz - 2, 4, 4);
+          }
+        }
+      }
+
       // Start/Finish tick
       const [sx, sz] = toMM(samps[0].pos.x, samps[0].pos.z);
       ctx.fillStyle = '#ff2a55';
@@ -5217,9 +6215,9 @@
 
       // Rival AI / Remote markers
       game.cars.forEach(c => {
-        if (c.isPlayer) return;
+        if (c.isPlayer || c.eliminated) return;
         const [cx, cz] = toMM(c.x, c.z);
-        ctx.fillStyle = '#cbd5e1';
+        ctx.fillStyle = fortniteState.enabled ? '#f87171' : '#cbd5e1';
         ctx.beginPath();
         ctx.arc(cx, cz, 3.2, 0, Math.PI * 2);
         ctx.fill();
@@ -5232,14 +6230,14 @@
         ctx.fill();
       });
 
-      // Player directional Forza chevron
-      if (game.player) {
+      // Player directional chevron
+      if (game.player && !game.player.eliminated) {
         const [px, pz] = toMM(game.player.x, game.player.z);
         const dirAngle = Math.atan2(Math.sin(game.player.heading), -Math.cos(game.player.heading));
         ctx.save();
         ctx.translate(px, pz);
         ctx.rotate(dirAngle);
-        ctx.fillStyle = '#ff2a55';
+        ctx.fillStyle = '#facc15';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -5292,7 +6290,7 @@
       document.getElementById('hud-lap-time').textContent = formatTime(game.totalTime - game.lapStartTime);
       document.getElementById('hud-best-lap').textContent = formatTime(game.bestSessionLap);
       const coinsEl = document.getElementById('hud-coins');
-      if (coinsEl) coinsEl.textContent = `${saveData.coins.toLocaleString()} Cr`;
+      if (coinsEl) coinsEl.textContent = `${saveData.coins.toLocaleString()} V`;
 
       if (game.mode === 'race' || game.mode === 'online') {
         const standings = getStandings();
@@ -5303,12 +6301,63 @@
         document.getElementById('hud-lap').textContent = `LAP ${p.lap}`;
       }
 
-      // Wrong way detection
+      // Sync Fortnite Battle Royale & Build HUD
+      const busBanner = document.getElementById('fn-bus-banner');
+      if (busBanner) busBanner.style.display = (fortniteState.enabled && fortniteState.bus.active) ? 'block' : 'none';
+
+      if (fortniteState.enabled || game.mode === 'freeroam') {
+        document.getElementById('fn-wood-val').textContent = Math.floor(fortniteState.materials.wood);
+        document.getElementById('fn-brick-val').textContent = Math.floor(fortniteState.materials.brick);
+        document.getElementById('fn-metal-val').textContent = Math.floor(fortniteState.materials.metal);
+        document.querySelectorAll('.fn-mat-pill').forEach(el => {
+          el.classList.toggle('active', el.dataset.mat === fortniteState.activeMaterial);
+        });
+      }
+
+      if (fortniteState.enabled) {
+        document.getElementById('fn-hud-alive').textContent = fortniteState.aliveCount;
+        document.getElementById('fn-hud-elims').textContent = fortniteState.elims;
+        const st = fortniteState.storm;
+        const tSec = Math.max(0, Math.ceil(st.timer));
+        const stLabel = st.state === 'shrinking'
+          ? `CLOSING P${st.phase} · ${tSec}s`
+          : `STORM P${st.phase} · ${tSec}s`;
+        document.getElementById('fn-hud-storm').textContent = st.playerInStorm ? `IN STORM! -${st.dps}/s` : stLabel;
+
+        const sh = Math.round(p.shield || 0);
+        const hp = Math.round(p.hp ?? 100);
+        document.getElementById('fn-shield-fill').style.width = `${clamp(sh, 0, 100)}%`;
+        document.getElementById('fn-shield-txt').textContent = `${sh} / 100`;
+        document.getElementById('fn-hp-fill').style.width = `${clamp(hp, 0, 100)}%`;
+        document.getElementById('fn-hp-txt').textContent = `${hp} / 100`;
+
+        const rar = RARITIES[fortniteState.weaponRarity] || RARITIES.common;
+        const s1 = document.getElementById('fn-slot-1');
+        const s2 = document.getElementById('fn-slot-2');
+        if (s1) s1.style.background = rar.bgGrad;
+        if (s2) s2.style.background = rar.bgGrad;
+        document.getElementById('fn-slot-1-lbl').textContent = rar.label;
+        document.getElementById('fn-slot-2-lbl').textContent = `RPG x${fortniteState.rockets}`;
+        document.getElementById('fn-slot-4-lbl').textContent = `Shld x${fortniteState.shieldPotions}`;
+        document.getElementById('fn-slot-5-lbl').textContent = `Med x${fortniteState.medkits}`;
+        document.querySelectorAll('#fn-hotbar .fn-slot').forEach(slotEl => {
+          slotEl.classList.toggle('active', Number(slotEl.dataset.slot) === fortniteState.activeSlot);
+        });
+
+        const kfEl = document.getElementById('fn-killfeed');
+        if (kfEl) {
+          kfEl.innerHTML = fortniteState.killFeed
+            .map(item => `<div class="fn-kf-item${item.isPlayer ? ' mine' : ''}">${item.text}</div>`)
+            .join('');
+        }
+      }
+
+      // Wrong way detection (disabled in Battle Royale & Free Roam so you can hunt opponents freely!)
       const samp = activeTrackData.samples[p.trackIdx];
       const dot = Math.sin(p.heading) * samp.tangent.x + Math.cos(p.heading) * samp.tangent.z;
-      if (dot < -0.45 && p.speed > 7 && game.mode !== 'freeroam') {
+      if (dot < -0.45 && p.speed > 7 && game.mode !== 'freeroam' && game.mode !== 'battleroyale') {
         showBanner('WRONG WAY', false, 0.2);
-      } else if (p.damage >= 100 && bannerTimer <= 0) {
+      } else if (!fortniteState.enabled && p.damage >= 100 && bannerTimer <= 0) {
         showBanner('ENGINE DAMAGED · ENTER GREEN PIT LANE', false, 0.25);
       }
 
@@ -5353,6 +6402,8 @@
       setup: document.getElementById('screen-setup'),
       garage: document.getElementById('screen-garage'),
       shop: document.getElementById('screen-shop'),
+      battlepass: document.getElementById('screen-battlepass'),
+      quests: document.getElementById('screen-quests'),
       leaderboard: document.getElementById('screen-leaderboard'),
       friends: document.getElementById('screen-friends'),
       settings: document.getElementById('screen-settings'),
@@ -5368,6 +6419,7 @@
       game.screen = name;
       clearGamepadFocus();
       Object.entries(screens).forEach(([k, el]) => {
+        if (!el) return;
         if (k === 'race') {
           el.classList.toggle('active', name === 'race' || name === 'pause' || name === 'results');
         } else {
@@ -5393,6 +6445,10 @@
       } else if (name === 'shop') {
         setShopFeedback('');
         renderShop();
+      } else if (name === 'battlepass') {
+        renderBattlePass();
+      } else if (name === 'quests') {
+        renderQuests();
       } else if (name === 'setup') {
         renderSetup();
         if (game.mode === 'online' && !game.online.room) refreshPublicRooms();
@@ -5405,16 +6461,33 @@
       } else if (name === 'settings') {
         renderSettings();
       } else if (name === 'pause') {
-        document.getElementById('btn-pause-restart').textContent = game.mode === 'online' ? 'Return to Lobby' : 'Restart Race';
+        document.getElementById('btn-pause-restart').textContent = game.mode === 'online' ? 'Return to Lobby' : 'Restart Match';
       } else if (name === 'results') {
-        document.getElementById('btn-res-again').textContent = game.mode === 'online' ? 'Back to Lobby' : 'Race Again';
+        document.getElementById('btn-res-again').textContent = game.mode === 'online' ? 'Back to Lobby' : 'Play Again';
       }
     }
 
     function refreshMenuStats() {
+      const fn = ensureFortniteSave(saveData);
       document.getElementById('menu-coins').textContent = saveData.coins.toLocaleString();
       document.getElementById('menu-wins').textContent = saveData.wins;
       document.getElementById('menu-xp').textContent = saveData.xp.toLocaleString();
+      const crownsEl = document.getElementById('menu-crowns');
+      if (crownsEl) crownsEl.textContent = fn.crowns || 0;
+
+      const bp = getBattlePassLevel(saveData.xp);
+      const lvlEl = document.getElementById('menu-bp-level');
+      const tierEl = document.getElementById('menu-bp-tier');
+      const xpLbl = document.getElementById('menu-bp-xp-label');
+      const xpFill = document.getElementById('menu-bp-xp-fill');
+      if (lvlEl) lvlEl.textContent = bp.level;
+      if (tierEl) tierEl.textContent = `${bp.tier}/10`;
+      if (xpLbl) xpLbl.textContent = `${bp.currentXp.toLocaleString()} / ${bp.nextLevelXp.toLocaleString()} XP`;
+      if (xpFill) xpFill.style.width = `${bp.pct}%`;
+
+      document.querySelectorAll('#lobby-mode-chips button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === game.mode);
+      });
 
       let overallBest = Infinity;
       Object.values(saveData.leaderboards).forEach(arr => {
@@ -5427,6 +6500,119 @@
       document.getElementById('menu-car-name').textContent = sel.name;
       document.getElementById('menu-car-meta').textContent = sel.subtitle;
       renderAuthUI();
+    }
+
+    function renderBattlePass() {
+      const fn = ensureFortniteSave(saveData);
+      const bp = getBattlePassLevel(saveData.xp);
+      document.getElementById('bp-coins').textContent = saveData.coins.toLocaleString();
+      document.getElementById('bp-level-big').textContent = bp.level;
+      document.getElementById('bp-xp-total').textContent = saveData.xp.toLocaleString();
+
+      const grid = document.getElementById('bp-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      BATTLE_PASS_TIERS.forEach(t => {
+        const rar = RARITIES[t.rarity] || RARITIES.common;
+        const unlocked = saveData.xp >= t.xpRequired;
+        const claimed = fn.bpClaimed.includes(t.tier);
+
+        const card = document.createElement('div');
+        card.className = `bp-tier-card${unlocked ? ' unlocked' : ''}${claimed ? ' claimed' : ''}`;
+        card.style.borderColor = rar.border;
+        card.style.background = rar.bgGrad;
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="bp-tier-num">TIER ${t.tier}</span>
+            <span class="fn-rarity-badge" style="background:${rar.color};">${rar.label}</span>
+          </div>
+          <div>
+            <div style="font-family:var(--font-display); font-style:italic; font-size:1.25rem; font-weight:800;">${t.title}</div>
+            <div style="font-size:0.78rem; color:#e2e8f0; margin-top:2px;">${t.subtitle}</div>
+          </div>
+          ${t.swatch ? `<div style="height:10px; border-radius:4px; background:${t.swatch}; border:1px solid rgba(255,255,255,0.4);"></div>` : ''}
+          <div style="font-size:0.74rem; color:#cbd5e1; font-family:var(--font-mono); margin-top:auto;">Req: ${t.xpRequired.toLocaleString()} XP</div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = `shop-buy-btn${unlocked && !claimed ? ' btn-primary' : ''}`;
+        btn.disabled = !unlocked || claimed;
+        btn.textContent = claimed ? '✓ Claimed' : unlocked ? 'Claim Reward' : `Locked (${Math.max(0, t.xpRequired - saveData.xp).toLocaleString()} XP)`;
+        btn.onclick = () => {
+          if (!unlocked || claimed) return;
+          fn.bpClaimed.push(t.tier);
+          if (!Array.isArray(saveData.unlockedItems)) saveData.unlockedItems = [];
+          if (t.amount) saveData.coins += t.amount;
+          if (t.rewardType === 'trail') {
+            if (!saveData.unlockedItems.includes(t.rewardId)) saveData.unlockedItems.push(t.rewardId);
+            fn.equippedTrail = t.rewardId;
+          } else if (t.rewardType === 'emote') {
+            if (!saveData.unlockedItems.includes(t.rewardId)) saveData.unlockedItems.push(t.rewardId);
+            fn.equippedEmote = t.rewardId;
+          } else if (t.rewardType === 'finish' && t.swatch) {
+            if (!saveData.unlockedItems.includes(t.rewardId)) saveData.unlockedItems.push(t.rewardId);
+            const cur = saveData.selectedCar;
+            if (saveData.custom[cur]) saveData.custom[cur].color = t.swatch;
+          }
+          persistSave();
+          audio.playFortniteSfx('chest', 1.0);
+          document.getElementById('bp-feedback').textContent = `Claimed Tier ${t.tier}: ${t.title}!`;
+          renderBattlePass();
+        };
+        card.appendChild(btn);
+        grid.appendChild(card);
+      });
+    }
+
+    function renderQuests() {
+      const fn = ensureFortniteSave(saveData);
+      document.getElementById('quests-coins').textContent = saveData.coins.toLocaleString();
+      const grid = document.getElementById('quests-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      FORTNITE_QUESTS.forEach(q => {
+        const cur = Math.min(q.target, fn.questProgress[q.statKey] || 0);
+        const done = cur >= q.target;
+        const claimed = fn.questClaimed.includes(q.id);
+        const pct = Math.min(100, Math.round((cur / q.target) * 100));
+
+        const card = document.createElement('div');
+        card.className = `quest-card${done && !claimed ? ' complete' : ''}`;
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="fn-season-tag" style="font-size:0.72rem; padding:3px 8px;">${q.category} QUEST</span>
+            <span class="tabular" style="font-size:0.8rem; font-weight:800; color:#fde047;">+${q.xpReward} XP · +${q.vbucksReward} V</span>
+          </div>
+          <div>
+            <div style="font-family:var(--font-display); font-style:italic; font-size:1.25rem; font-weight:800;">${q.title}</div>
+            <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">${q.desc}</div>
+          </div>
+          <div class="fn-level-row">
+            <span>Progress</span>
+            <span class="tabular">${cur} / ${q.target}</span>
+          </div>
+          <div class="fn-xp-track"><div class="fn-xp-fill" style="width:${pct}%;"></div></div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = `shop-buy-btn${done && !claimed ? ' btn-primary' : ''}`;
+        btn.disabled = !done || claimed;
+        btn.textContent = claimed ? '✓ Reward Claimed' : done ? `Claim +${q.vbucksReward} V-Bucks & +${q.xpReward} XP` : 'In Progress';
+        btn.onclick = () => {
+          if (!done || claimed) return;
+          fn.questClaimed.push(q.id);
+          saveData.coins += q.vbucksReward;
+          saveData.xp += q.xpReward;
+          persistSave();
+          audio.playFortniteSfx('chest', 1.0);
+          document.getElementById('quests-feedback').textContent = `Quest Complete! +${q.vbucksReward} V-Bucks & +${q.xpReward} XP!`;
+          renderQuests();
+        };
+        card.appendChild(btn);
+        grid.appendChild(card);
+      });
     }
 
     const GOOGLE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
@@ -5686,9 +6872,10 @@
       renderStatBars(document.getElementById('setup-car-stats'), selCar.stats);
 
       const trObj = TRACKS.find(t => t.id === saveData.selectedTrack) || TRACKS[0];
-      const modeStr = game.mode === 'race' ? `${game.laps} Laps · ${getAIDifficultyProfile().label}`
+      const modeStr = game.mode === 'battleroyale' ? `Battle Royale (16 Cars · Storm · Weapons · Builds)`
+        : game.mode === 'race' ? `${game.laps} Laps · ${getAIDifficultyProfile().label}`
         : game.mode === 'online' ? `${game.laps} Laps · Online${lockSettings ? ' (Host Synced)' : ''}`
-        : game.mode === 'timetrial' ? 'Time Trial' : 'Free Roam';
+        : game.mode === 'timetrial' ? 'Time Trial' : 'Free Roam & Build';
       document.getElementById('setup-summary-text').textContent = `${trObj.name} · ${selCar.name} · ${modeStr}`;
     }
 
@@ -5968,6 +7155,7 @@
     }
 
     function renderGarage() {
+      const fn = ensureFortniteSave(saveData);
       document.getElementById('garage-coins').textContent = saveData.coins.toLocaleString();
       document.getElementById('garage-wins').textContent = saveData.wins;
 
@@ -5976,17 +7164,19 @@
       CARS.forEach(c => {
         const unlocked = isCarUnlocked(c);
         const isSel = saveData.selectedCar === c.id;
+        const carRar = getCarRarity(getCarPI(c).pi);
         const btn = document.createElement('button');
         btn.className = `garage-car-item${game.garageCarId === c.id ? ' active' : ''}`;
-        const badge = isSel ? 'Equipped' : unlocked ? 'Owned' : (c.unlockType === 'wins' ? `${c.winsReq} Wins` : `${c.cost} Cr`);
+        btn.style.borderLeft = `4px solid ${carRar.border}`;
+        const badge = isSel ? 'Equipped' : unlocked ? 'Owned' : (c.unlockType === 'wins' ? `${c.winsReq} Wins` : `${c.cost} V`);
         btn.innerHTML = `
           <div class="garage-car-head">
             <span class="garage-car-title">${c.name}</span>
             ${renderPIBadge(c)}
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">
-            <span class="garage-car-class">${c.subtitle}</span>
-            <span class="tabular" style="font-size:0.72rem; color:${isSel ? 'var(--accent)' : unlocked ? 'var(--cyan)' : 'var(--text-muted)'};">${badge}</span>
+            <span class="garage-car-class">${carRar.label} · ${c.subtitle}</span>
+            <span class="tabular" style="font-size:0.72rem; color:${isSel ? '#fde047' : unlocked ? 'var(--cyan)' : 'var(--text-muted)'};">${badge}</span>
           </div>
         `;
         btn.onclick = () => {
@@ -6000,8 +7190,11 @@
       const car = CARS.find(c => c.id === game.garageCarId) || CARS[0];
       const unlocked = isCarUnlocked(car);
       const custom = saveData.custom[car.id] || { color: car.defaultColor, wheels: '5spoke', spoiler: 'street' };
+      const selRar = getCarRarity(getCarPI(car).pi);
 
       document.getElementById('garage-selected-pi').innerHTML = renderPIBadge(car);
+      const rarEl = document.getElementById('garage-selected-rarity');
+      if (rarEl) rarEl.innerHTML = `<span class="fn-rarity-badge" style="background:${selRar.color};">${selRar.label}</span>`;
       document.getElementById('garage-selected-name').textContent = car.name;
       document.getElementById('garage-selected-desc').textContent = car.subtitle;
       renderStatBars(document.getElementById('garage-stats'), car.stats);
@@ -6009,7 +7202,7 @@
       const actBtn = document.getElementById('btn-garage-action');
       if (unlocked) {
         actBtn.disabled = saveData.selectedCar === car.id;
-        actBtn.textContent = saveData.selectedCar === car.id ? 'Currently Equipped' : 'Equip Car';
+        actBtn.textContent = saveData.selectedCar === car.id ? 'Currently Equipped' : 'Equip Vehicle';
         actBtn.onclick = () => {
           saveData.selectedCar = car.id;
           persistSave();
@@ -6017,11 +7210,11 @@
         };
       } else if (car.unlockType === 'wins') {
         actBtn.disabled = true;
-        actBtn.textContent = `Win ${car.winsReq} Races to Unlock (${saveData.wins}/${car.winsReq})`;
+        actBtn.textContent = `Win ${car.winsReq} Matches to Unlock (${saveData.wins}/${car.winsReq})`;
       } else {
         const canAfford = saveData.coins >= car.cost;
         actBtn.disabled = !canAfford;
-        actBtn.textContent = canAfford ? `Unlock for ${car.cost} Coins` : `Need ${car.cost} Coins`;
+        actBtn.textContent = canAfford ? `Unlock for ${car.cost} V-Bucks` : `Need ${car.cost} V-Bucks`;
         actBtn.onclick = () => {
           if (saveData.coins >= car.cost) {
             saveData.coins -= car.cost;
@@ -6050,6 +7243,73 @@
         };
         paintWrap.appendChild(sw);
       });
+
+      // Locker Boost Contrails
+      const trailWrap = document.getElementById('garage-trails');
+      if (trailWrap) {
+        trailWrap.innerHTML = '';
+        LOCKER_TRAILS.forEach(tr => {
+          const owned = tr.cost === 0 || (saveData.unlockedItems || []).includes(tr.id);
+          const tb = document.createElement('button');
+          tb.className = `opt-btn${fn.equippedTrail === tr.id ? ' active' : ''}`;
+          tb.style.borderLeft = `3px solid ${tr.color}`;
+          tb.disabled = !owned;
+          tb.textContent = owned ? tr.name : `🔒 ${tr.name}`;
+          tb.title = owned ? tr.desc : `Unlock in Item Shop (${tr.cost} V) or Battle Pass Tier ${tr.bpTier || ''}`;
+          tb.onclick = () => {
+            if (!owned) return;
+            fn.equippedTrail = tr.id;
+            persistSave();
+            audio.playBeep(660, 0.1);
+            renderGarage();
+          };
+          trailWrap.appendChild(tb);
+        });
+      }
+
+      // Locker Combat Weapon Mods
+      const modWrap = document.getElementById('garage-mods');
+      if (modWrap) {
+        modWrap.innerHTML = '';
+        LOCKER_WEAPON_MODS.forEach(mod => {
+          const owned = mod.cost === 0 || (saveData.unlockedItems || []).includes(mod.id);
+          const mb = document.createElement('button');
+          mb.className = `opt-btn${fn.equippedMod === mod.id ? ' active' : ''}`;
+          mb.disabled = !owned;
+          mb.textContent = owned ? mod.name : `🔒 ${mod.name}`;
+          mb.title = owned ? mod.desc : `Unlock in Item Shop (${mod.cost} V)`;
+          mb.onclick = () => {
+            if (!owned) return;
+            fn.equippedMod = mod.id;
+            persistSave();
+            audio.playBeep(720, 0.1);
+            renderGarage();
+          };
+          modWrap.appendChild(mb);
+        });
+      }
+
+      // Locker Victory Emotes
+      const emoteWrap = document.getElementById('garage-emotes');
+      if (emoteWrap) {
+        emoteWrap.innerHTML = '';
+        LOCKER_EMOTES.forEach(em => {
+          const owned = em.cost === 0 || (saveData.unlockedItems || []).includes(em.id);
+          const eb = document.createElement('button');
+          eb.className = `opt-btn${fn.equippedEmote === em.id ? ' active' : ''}`;
+          eb.disabled = !owned;
+          eb.textContent = owned ? `${em.badge} ${em.name}` : `🔒 ${em.name}`;
+          eb.title = owned ? em.desc : `Unlock in Item Shop (${em.cost} V) or Battle Pass Tier ${em.bpTier || ''}`;
+          eb.onclick = () => {
+            if (!owned) return;
+            fn.equippedEmote = em.id;
+            persistSave();
+            audio.playFortniteSfx('emote', 1.0);
+            renderGarage();
+          };
+          emoteWrap.appendChild(eb);
+        });
+      }
 
       const wheelWrap = document.getElementById('garage-wheels');
       wheelWrap.innerHTML = '';
@@ -6082,7 +7342,7 @@
       });
     }
 
-    let activeShopTab = 'upgrades';
+    let activeShopTab = 'featured';
 
     function setShopFeedback(msg, isError = false) {
       const el = document.getElementById('shop-feedback');
@@ -6092,8 +7352,11 @@
     }
 
     function renderShop() {
+      const fn = ensureFortniteSave(saveData);
       const coinsEl = document.getElementById('shop-coins');
       if (coinsEl) coinsEl.textContent = saveData.coins.toLocaleString();
+      const cdEl = document.getElementById('shop-countdown');
+      if (cdEl) cdEl.textContent = getShopCountdownText();
 
       document.querySelectorAll('#shop-tabs button').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === activeShopTab);
@@ -6108,7 +7371,76 @@
       if (!grid) return;
       grid.innerHTML = '';
 
-      if (activeShopTab === 'upgrades') {
+      if (activeShopTab === 'featured') {
+        if (!Array.isArray(saveData.unlockedItems)) saveData.unlockedItems = [];
+        const featuredList = [
+          ...LOCKER_WEAPON_MODS.filter(m => m.cost > 0).map(m => ({ ...m, kind: 'mod', swatch: '#f59e0b', badge: '🔫' })),
+          ...LOCKER_TRAILS.filter(t => t.cost > 0).map(t => ({ ...t, kind: 'trail', swatch: t.color, badge: '⚡' })),
+          ...LOCKER_EMOTES.filter(e => e.cost > 0).map(e => ({ ...e, kind: 'emote', swatch: '#a855f7' }))
+        ];
+        featuredList.forEach(item => {
+          const rar = RARITIES[item.rarity] || RARITIES.rare;
+          const owned = saveData.unlockedItems.includes(item.id);
+          const equipped =
+            (item.kind === 'mod' && fn.equippedMod === item.id) ||
+            (item.kind === 'trail' && fn.equippedTrail === item.id) ||
+            (item.kind === 'emote' && fn.equippedEmote === item.id);
+          const canAfford = saveData.coins >= item.cost;
+
+          const card = document.createElement('div');
+          card.className = `shop-card${owned ? ' owned' : ''}`;
+          card.style.borderColor = rar.border;
+          card.style.background = rar.bgGrad;
+          card.innerHTML = `
+            <div class="shop-card-head">
+              <div>
+                <span class="fn-rarity-badge" style="background:${rar.color}; margin-bottom:4px;">${rar.label} · ${item.kind.toUpperCase()}</span>
+                <div class="shop-card-title">${item.badge || ''} ${item.name}</div>
+                <div class="shop-card-sub" style="color:#e2e8f0;">${item.desc}</div>
+              </div>
+              <div class="shop-finish-swatch" style="background:${item.swatch};"></div>
+            </div>
+          `;
+          const foot = document.createElement('div');
+          foot.className = 'shop-card-foot';
+          const priceSpan = document.createElement('span');
+          priceSpan.className = 'shop-price';
+          priceSpan.textContent = owned ? (equipped ? 'EQUIPPED' : 'OWNED') : `${item.cost.toLocaleString()} V`;
+          const btn = document.createElement('button');
+          btn.className = `shop-buy-btn${(!owned && canAfford) || (owned && !equipped) ? ' btn-primary' : ''}`;
+          if (owned) {
+            btn.disabled = equipped;
+            btn.textContent = equipped ? 'Equipped' : 'Equip';
+            btn.onclick = () => {
+              if (item.kind === 'mod') fn.equippedMod = item.id;
+              else if (item.kind === 'trail') fn.equippedTrail = item.id;
+              else fn.equippedEmote = item.id;
+              persistSave();
+              audio.playBeep(700, 0.12);
+              setShopFeedback(`Equipped ${item.name}!`);
+              renderShop();
+            };
+          } else {
+            btn.disabled = !canAfford;
+            btn.textContent = canAfford ? 'Buy & Equip' : 'Need V-Bucks';
+            btn.onclick = () => {
+              if (saveData.coins < item.cost) return;
+              saveData.coins -= item.cost;
+              saveData.unlockedItems.push(item.id);
+              if (item.kind === 'mod') fn.equippedMod = item.id;
+              else if (item.kind === 'trail') fn.equippedTrail = item.id;
+              else fn.equippedEmote = item.id;
+              persistSave();
+              audio.playFortniteSfx('chest', 1.0);
+              setShopFeedback(`Unlocked & equipped ${item.name}!`);
+              renderShop();
+            };
+          }
+          foot.append(priceSpan, btn);
+          card.appendChild(foot);
+          grid.appendChild(card);
+        });
+      } else if (activeShopTab === 'upgrades') {
         if (!saveData.upgrades) saveData.upgrades = { engine: 0, grip: 0, nitro: 0, armor: 0 };
         SHOP_UPGRADES.forEach(item => {
           const lvl = saveData.upgrades[item.id] || 0;
@@ -7122,11 +8454,30 @@
 
     // Event bindings for Menus & Controls
     document.getElementById('btn-nav-play').onclick = () => { audio.init(); showScreen('setup'); };
+    document.getElementById('btn-nav-battlepass').onclick = () => { audio.init(); showScreen('battlepass'); };
+    document.getElementById('btn-nav-quests').onclick = () => { audio.init(); showScreen('quests'); };
     document.getElementById('btn-nav-garage').onclick = () => { audio.init(); showScreen('garage'); };
     document.getElementById('btn-nav-shop').onclick = () => { audio.init(); showScreen('shop'); };
     document.getElementById('btn-nav-leaderboard').onclick = () => { audio.init(); showScreen('leaderboard'); };
     document.getElementById('btn-nav-friends').onclick = () => { audio.init(); showScreen('friends'); };
     document.getElementById('btn-nav-settings').onclick = () => { prevSettingsReturn = 'menu'; showScreen('settings'); };
+
+    document.getElementById('btn-quick-drop').onclick = () => {
+      audio.init();
+      if (game.mode === 'online') {
+        showScreen('setup');
+      } else {
+        startRaceSession();
+      }
+    };
+
+    document.querySelectorAll('#lobby-mode-chips button').forEach(btn => {
+      btn.onclick = () => {
+        audio.init();
+        game.mode = btn.dataset.mode;
+        refreshMenuStats();
+      };
+    });
 
     document.getElementById('btn-setup-back').onclick = () => {
       if (game.online.room) leaveOnlineRoom();
@@ -7134,9 +8485,34 @@
     };
     document.getElementById('btn-garage-back').onclick = () => showScreen('menu');
     document.getElementById('btn-shop-back').onclick = () => showScreen('menu');
+    document.getElementById('btn-bp-back').onclick = () => showScreen('menu');
+    document.getElementById('btn-quests-back').onclick = () => showScreen('menu');
     document.getElementById('btn-lb-back').onclick = () => showScreen('menu');
     document.getElementById('btn-friends-back').onclick = () => showScreen('menu');
     document.getElementById('btn-settings-back').onclick = () => showScreen(prevSettingsReturn);
+
+    // Battle Royale HUD interactive buttons (Hotbar, Build, Jump, Materials)
+    document.querySelectorAll('#fn-hotbar .fn-slot').forEach(btn => {
+      btn.onclick = () => {
+        const s = Number(btn.dataset.slot);
+        if (s === 3) {
+          triggerCarJump(game.player, fortniteState, fortniteCallbacks);
+        } else if (s === 4 || s === 5) {
+          useConsumableSlot(s, game.player, fortniteState, fortniteCallbacks);
+        } else {
+          fortniteState.activeSlot = s;
+        }
+      };
+    });
+    document.querySelectorAll('.fn-mat-pill').forEach(pill => {
+      pill.onclick = () => {
+        fortniteState.activeMaterial = pill.dataset.mat;
+      };
+    });
+    document.getElementById('btn-fn-wall').onclick = () => placeBuildStructure('wall', game.player, fortniteState, fortniteCallbacks);
+    document.getElementById('btn-fn-ramp').onclick = () => placeBuildStructure('ramp', game.player, fortniteState, fortniteCallbacks);
+    document.getElementById('btn-fn-pad').onclick = () => placeBuildStructure('pad', game.player, fortniteState, fortniteCallbacks);
+    document.getElementById('btn-fn-jump').onclick = () => triggerCarJump(game.player, fortniteState, fortniteCallbacks);
 
     document.getElementById('btn-friends-refresh').onclick = () => refreshSocialState();
     document.getElementById('btn-friends-copy-code').onclick = async () => {
@@ -7371,7 +8747,24 @@
     };
     document.getElementById('btn-photo-exit').onclick = () => showScreen('race');
 
-    // Keyboard Input
+    // Keyboard & Mouse Combat / Build Input
+    let mouseFireHeld = false;
+    window.addEventListener('mousedown', (e) => {
+      if (game.screen !== 'race' || !game.raceActive) return;
+      if (e.target.closest('button, input, #fn-br-bottom-center, .hud-actions-row')) return;
+      if (e.button === 0 && fortniteState.enabled) {
+        mouseFireHeld = true;
+        const kind = fortniteState.activeSlot === 2 ? 'rocket' : 'bullet';
+        fireWeapon(game.player, kind, fortniteState, fortniteCallbacks, getEquippedWeaponMod(), game.cars);
+      } else if (e.button === 2) {
+        triggerCarJump(game.player, fortniteState, fortniteCallbacks);
+      }
+    });
+    window.addEventListener('mouseup', () => { mouseFireHeld = false; });
+    window.addEventListener('contextmenu', (e) => {
+      if (game.screen === 'race') e.preventDefault();
+    });
+
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const code = e.code;
@@ -7384,6 +8777,7 @@
         e.preventDefault();
       }
       if (code === 'ShiftLeft' || code === 'ShiftRight') keys.nitro = true;
+      if (code === 'KeyF') keys.fire = true;
 
       if (game.screen === 'race') {
         if (code === 'KeyC') cycleCameraMode();
@@ -7393,6 +8787,33 @@
           showScreen('pause');
         }
         if (code === 'KeyR') resetPlayerCarToTrack();
+
+        // Fortnite Jump, Build, Hotbar, Consumables & Emotes (ignore OS key repeat)
+        if (!e.repeat) {
+          if (code === 'KeyE') triggerCarJump(game.player, fortniteState, fortniteCallbacks);
+          if (code === 'KeyB') triggerPlayerEmote();
+          if (code === 'KeyZ' && (fortniteState.enabled || game.mode === 'freeroam')) {
+            placeBuildStructure('wall', game.player, fortniteState, fortniteCallbacks);
+          }
+          if (code === 'KeyX' && (fortniteState.enabled || game.mode === 'freeroam')) {
+            placeBuildStructure('ramp', game.player, fortniteState, fortniteCallbacks);
+          }
+          if (code === 'KeyV' && (fortniteState.enabled || game.mode === 'freeroam')) {
+            placeBuildStructure('pad', game.player, fortniteState, fortniteCallbacks);
+          }
+          if (code === 'KeyG' && (fortniteState.enabled || game.mode === 'freeroam')) {
+            const order = ['wood', 'brick', 'metal'];
+            fortniteState.activeMaterial = order[(order.indexOf(fortniteState.activeMaterial) + 1) % 3];
+            showBanner(`BUILD MATERIAL: ${fortniteState.activeMaterial.toUpperCase()}`, true, 0.9);
+          }
+          if (fortniteState.enabled) {
+            if (code === 'Digit1') fortniteState.activeSlot = 1;
+            if (code === 'Digit2') fortniteState.activeSlot = 2;
+            if (code === 'Digit3') triggerCarJump(game.player, fortniteState, fortniteCallbacks);
+            if (code === 'Digit4') useConsumableSlot(4, game.player, fortniteState, fortniteCallbacks);
+            if (code === 'Digit5') useConsumableSlot(5, game.player, fortniteState, fortniteCallbacks);
+          }
+        }
       } else if (game.screen === 'pause' && code === 'Escape') {
         showScreen('race');
       } else if (game.screen === 'photo' && (code === 'KeyP' || code === 'Escape')) {
@@ -7405,6 +8826,7 @@
       const p = game.player;
       const samp = activeTrackData.samples[p.trackIdx];
       p.x = samp.pos.x; p.z = samp.pos.z;
+      p.y = 0; p.vy = 0;
       p.vx = 0; p.vz = 0;
       p.speed = 0;
       p.drifting = false;
@@ -7423,6 +8845,7 @@
       if (code === 'KeyD' || code === 'ArrowRight') keys.right = false;
       if (code === 'Space') keys.drift = false;
       if (code === 'ShiftLeft' || code === 'ShiftRight') keys.nitro = false;
+      if (code === 'KeyF') keys.fire = false;
     });
 
     // Touch controls binding
@@ -7853,9 +9276,18 @@
             }
           }
           for (let i = 0; i < game.cars.length; i++) {
-            stepCarPhysics(game.cars[i], dt);
+            if (!game.cars[i].eliminated) {
+              stepCarPhysics(game.cars[i], dt);
+            }
           }
           resolveCarCollisions();
+
+          // Continuous firing while holding Left-Click or F in Battle Royale
+          if (fortniteState.enabled && (mouseFireHeld || keys.fire) && game.player && !game.player.eliminated) {
+            const kind = fortniteState.activeSlot === 2 ? 'rocket' : 'bullet';
+            fireWeapon(game.player, kind, fortniteState, fortniteCallbacks, getEquippedWeaponMod(), game.cars);
+          }
+
           if (game.mode === 'online') updateOnlineRace(dt);
 
           // Ghost Recording & Playback (Time Trial)
@@ -7882,11 +9314,27 @@
           }
         }
 
+        // Step Fortnite Storm, Battle Bus, Loot, Supply Drops, Builds, Projectiles & Jump Physics
+        stepFortniteSystem(
+          dt,
+          fortniteState,
+          activeTrackData,
+          game.player,
+          game.cars,
+          game.raceActive,
+          getEquippedWeaponMod(),
+          fortniteCallbacks
+        );
+
         updateSmoke(dt);
         realRenderer.updateRain(dt, activeTrackData ? activeTrackData.isRain : false);
         updateHudTelemetry();
       } else {
         realRenderer.updateRain(dt, saveData.settings.weather === 'rain');
+        if (game.screen === 'shop') {
+          const cdEl = document.getElementById('shop-countdown');
+          if (cdEl) cdEl.textContent = getShopCountdownText();
+        }
       }
 
       updateCamera(dt);
@@ -7907,7 +9355,9 @@
           orbitYaw: game.orbitYaw,
           orbitPitch: game.orbitPitch,
           orbitDist: game.orbitDist,
-          keys: getEffectiveInput().renderKeys
+          keys: getEffectiveInput().renderKeys,
+          fortnite: fortniteState,
+          trailColor: getEquippedTrail().color
         });
       } else {
         const showDef = game.showcaseCar

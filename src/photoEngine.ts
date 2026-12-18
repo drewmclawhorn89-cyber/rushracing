@@ -1,4 +1,5 @@
 import { RealWorld3DEngine } from './world3d';
+import type { FortniteMatchState } from './fortniteEngine';
 
 export interface Vec2 {
   x: number;
@@ -1375,6 +1376,8 @@ export class RealLifeRenderer {
     orbitPitch?: number;
     orbitDist: number;
     keys: { brake: boolean; drift: boolean; left: boolean; right: boolean };
+    fortnite?: FortniteMatchState | null;
+    trailColor?: string;
   }) {
     const { track, player } = params;
     if (!track || !player) return;
@@ -1401,6 +1404,7 @@ export class RealLifeRenderer {
       if (this.skidTick % 2 === 0) {
         for (let i = 0; i < params.cars.length; i++) {
           const c = params.cars[i];
+          if (c.eliminated || (c.y || 0) > 0.35) continue;
           if ((c.drifting || (c.braking && Math.abs(c.speed) > 28)) && Math.abs(c.speed) > 10) {
             this.world3d.addSkidMark(c.x, c.z, c.heading, c.drifting ? 0.85 : 0.45);
           }
@@ -1436,6 +1440,11 @@ export class RealLifeRenderer {
       }
     }
 
+    // Fortnite Combat Reticle, Hitmarker, Floating Damage Numbers, Storm Vignette & Victory Fireworks
+    if (params.fortnite && !params.isPhoto) {
+      this.drawFortnitePostOverlay(params.fortnite, nowSec);
+    }
+
     ctx.restore();
   }
 
@@ -1454,6 +1463,8 @@ export class RealLifeRenderer {
       orbitPitch?: number;
       orbitDist: number;
       keys: { brake: boolean; drift: boolean; left: boolean; right: boolean };
+      fortnite?: FortniteMatchState | null;
+      trailColor?: string;
     },
     nowSec: number
   ) {
@@ -1514,22 +1525,24 @@ export class RealLifeRenderer {
     } else if (isCockpit) {
       camYaw = player.heading;
       const roadVib = Math.sin(nowSec * 36) * Math.min(0.025, speedNorm * 0.025);
+      const pJumpY = player.y || 0;
       camX = player.x + Math.sin(camYaw) * 0.55;
       camZ = player.z + Math.cos(camYaw) * 0.55;
-      camY = 1.54 + roadVib;
+      camY = 1.54 + pJumpY + roadVib;
       lookX = camX + Math.sin(camYaw) * 42;
-      lookY = 0.65;
+      lookY = 0.65 + pJumpY * 0.85;
       lookZ = camZ + Math.cos(camYaw) * 42;
     } else {
       const driftOffset = clamp((player.latSpeedVisual || 0) * 1.6, -0.09, 0.09);
+      const pJumpY = player.y || 0;
       camYaw = nextYaw + driftOffset;
-      const camDist = 6.2 + speedNorm * 0.45 + (isBoosted ? 0.55 : 0);
+      const camDist = 6.2 + speedNorm * 0.45 + (isBoosted ? 0.55 : 0) + Math.min(2.2, pJumpY * 0.32);
       const roadVib = Math.sin(nowSec * 32) * Math.min(0.03, speedNorm * 0.03);
       camX = player.x - Math.sin(camYaw) * camDist;
       camZ = player.z - Math.cos(camYaw) * camDist;
-      camY = 2.38 + roadVib;
+      camY = 2.38 + pJumpY * 0.65 + roadVib;
       lookX = player.x + Math.sin(camYaw) * 28;
-      lookY = 1.25;
+      lookY = 1.25 + pJumpY * 0.5;
       lookZ = player.z + Math.cos(camYaw) * 28;
     }
 
@@ -1542,16 +1555,20 @@ export class RealLifeRenderer {
         player.x,
         player.z,
         player.heading,
-        nowSec
+        nowSec,
+        params.fortnite
       );
       ctx.drawImage(this.world3d.renderer.domElement, 0, 0, W, H);
     }
+
+    const isBR = Boolean(params.fortnite && params.fortnite.enabled);
 
     // 3. COMPOSITE PHOTOREALISTIC CARS & VOLUMETRIC SMOKE / RAIN SPRAY IN EXACT 3D CAMERA SPACE
     const drawList: Array<{ z: number; fn: () => void }> = [];
 
     const oppList: Array<{
       x: number;
+      y: number;
       z: number;
       h: number;
       color: string;
@@ -1566,12 +1583,15 @@ export class RealLifeRenderer {
       spoiler?: string;
       wheels?: string;
       roll?: number;
+      hpRatio?: number;
+      shieldRatio?: number;
     }> = [];
 
     cars.forEach((c) => {
-      if (c === player) return;
+      if (c === player || c.eliminated) return;
       oppList.push({
         x: c.x,
+        y: c.y || 0,
         z: c.z,
         h: c.heading,
         color: c.colorHex || c.carDef.defaultColor,
@@ -1581,16 +1601,19 @@ export class RealLifeRenderer {
         nitroActive: Boolean(c.nitroActive || (c.boostPadTimer || 0) > 0),
         drifting: Boolean(c.drifting),
         speed: Math.abs(c.speed || 0),
-        showTag: false,
+        showTag: isBR,
         spoiler: c.spoiler || 'street',
         wheels: c.wheels || '5spoke',
-        roll: clamp(c.latSpeedVisual || 0, -0.045, 0.045)
+        roll: clamp(c.latSpeedVisual || 0, -0.045, 0.045),
+        hpRatio: isBR ? clamp((c.hp ?? 100) / (c.maxHp || 100), 0, 1) : undefined,
+        shieldRatio: isBR ? clamp((c.shield ?? 0) / (c.maxShield || 100), 0, 1) : undefined
       });
     });
 
     remotes.forEach((r) => {
       oppList.push({
         x: r.x,
+        y: r.y || 0,
         z: r.z,
         h: r.heading,
         color: r.colorHex || r.carDef.defaultColor,
@@ -1610,6 +1633,7 @@ export class RealLifeRenderer {
     if (ghostCar) {
       oppList.push({
         x: ghostCar.x,
+        y: 0,
         z: ghostCar.z,
         h: ghostCar.h,
         color: '#06b6d4',
@@ -1622,6 +1646,7 @@ export class RealLifeRenderer {
     if (params.isPhoto) {
       oppList.push({
         x: player.x,
+        y: player.y || 0,
         z: player.z,
         h: player.heading,
         color: player.colorHex || player.carDef.defaultColor,
@@ -1653,7 +1678,7 @@ export class RealLifeRenderer {
         z: proj.depth,
         fn: () => {
           // Wet rain tire spray mist behind moving opponent cars
-          if (isRain && !opp.isGhost && (opp.speed || 0) > 18 && proj.depth < 95) {
+          if (isRain && !opp.isGhost && (opp.speed || 0) > 18 && proj.depth < 95 && opp.y < 0.4) {
             this.drawRainSpray(proj.sx, proj.sy, proj.scalePxPerMeter, clamp((opp.speed || 0) / 70, 0.2, 1));
           }
           ctx.save();
@@ -1673,7 +1698,12 @@ export class RealLifeRenderer {
             opp.wheels || '5spoke',
             isRain || isNight,
             opp.carClass,
-            weather
+            weather,
+            opp.y,
+            opp.hpRatio,
+            opp.shieldRatio,
+            isBR,
+            undefined
           );
           ctx.restore();
         }
@@ -1718,12 +1748,12 @@ export class RealLifeRenderer {
     }
 
     // 5. FOREGROUND PLAYER CAR (Chase) OR REAL-LIFE COCKPIT POV
-    if (params.isPhoto) return;
+    if (params.isPhoto || player.eliminated) return;
 
     const steerRoll =
       (params.keys.right ? 0.032 : params.keys.left ? -0.032 : 0) +
       clamp(player.latSpeedVisual || 0, -0.045, 0.045);
-    const bounce = Math.sin(nowSec * 36) * Math.min(2.2, Math.abs(player.speed || 0) * 0.025);
+    const bounce = (player.y || 0) > 0.15 ? 0 : Math.sin(nowSec * 36) * Math.min(2.2, Math.abs(player.speed || 0) * 0.025);
 
     if (isCockpit) {
       // Subtle curved windshield reflection glare across top of view
@@ -1755,12 +1785,12 @@ export class RealLifeRenderer {
       const pClass = getCarClassFromBodyType(player.carDef?.bodyType);
 
       // Rain water-spray rooster tails kicked up behind rear tires
-      if (isRain && speedNorm > 0.18) {
+      if (isRain && speedNorm > 0.18 && (player.y || 0) < 0.35) {
         this.drawRainSpray(carX, carY, pScale, speedNorm);
       }
 
       // Billowing multi-puff tire smoke behind rear wheels when drifting
-      if (player.drifting) {
+      if (player.drifting && (player.y || 0) < 0.35) {
         for (const side of [-1, 1]) {
           for (let puff = 0; puff < 2; puff++) {
             const sx = carX + side * pScale * (0.85 + puff * 0.22) + (Math.random() - 0.5) * 8;
@@ -1792,11 +1822,16 @@ export class RealLifeRenderer {
         player.wheels || '5spoke',
         isRain || isNight,
         pClass,
-        weather
+        weather,
+        player.y || 0,
+        undefined,
+        isBR ? clamp((player.shield ?? 0) / (player.maxShield || 100), 0, 1) : undefined,
+        isBR,
+        params.trailColor
       );
     }
 
-    // 6. CINEMATIC OPTICAL LENS VIGNETTE & SUBTLE HIGH-SPEED PERIPHERAL BLUR (No cartoon anime lines!)
+    // 6. CINEMATIC OPTICAL LENS VIGNETTE & SUBTLE HIGH-SPEED PERIPHERAL BLUR
     const vigAlpha = 0.28 + speedNorm * 0.18 + (isBoosted ? 0.14 : 0);
     const vig = ctx.createRadialGradient(W * 0.5, H * 0.52, Math.min(W, H) * 0.34, W * 0.5, H * 0.52, Math.max(W, H) * 0.78);
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
@@ -1805,11 +1840,11 @@ export class RealLifeRenderer {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle chromatic nitro surge rim glow on screen edges when boosting
+    // Chromatic nitro surge rim glow matching equipped Boost Trail
     if (isBoosted) {
       const nVig = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.42, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
       nVig.addColorStop(0, 'rgba(0, 229, 255, 0)');
-      nVig.addColorStop(1, 'rgba(0, 185, 255, 0.12)');
+      nVig.addColorStop(1, params.trailColor ? `${params.trailColor}26` : 'rgba(0, 185, 255, 0.14)');
       ctx.fillStyle = nVig;
       ctx.fillRect(0, 0, W, H);
     }
@@ -1897,7 +1932,12 @@ export class RealLifeRenderer {
     _wheelStyle = '5spoke',
     wetAsphalt = false,
     carClass: CarClassKey = 'gt',
-    weather = 'sunny'
+    weather = 'sunny',
+    altitudeMeters = 0,
+    hpRatio?: number,
+    shieldRatio?: number,
+    combatArmed = false,
+    trailColor?: string
   ) {
     const ctx = this.ctx;
     const sprite = this.getCarSprite('chase', colorHex, isGhost, carClass, weather);
@@ -1907,12 +1947,14 @@ export class RealLifeRenderer {
     const carH = carW * aspect;
     if (carW < 8) return;
 
+    const liftPx = Math.max(0, altitudeMeters) * unitScale * 0.68;
+    const shadowScale = clamp(1 - altitudeMeters * 0.08, 0.45, 1);
+
     ctx.save();
     ctx.translate(cx, baseY + bouncePx);
-    if (rollRad) ctx.rotate(rollRad);
 
     // 1. Live mirrored wet-asphalt reflection beneath car in Rain / Night / Studio
-    if (!isGhost && wetAsphalt && sprite && carW > 36) {
+    if (!isGhost && wetAsphalt && sprite && carW > 36 && altitudeMeters < 0.4) {
       ctx.save();
       ctx.translate(0, -carH * 0.01);
       ctx.scale(1, -0.34);
@@ -1921,26 +1963,28 @@ export class RealLifeRenderer {
       ctx.restore();
     }
 
-    // 2. Multi-layered Ambient Occlusion Contact Shadow grounded directly under tires & chassis
+    // 2. Multi-layered Ambient Occlusion Contact Shadow grounded directly on the asphalt
     if (!isGhost) {
-      const outerSh = ctx.createRadialGradient(0, -carH * 0.02, carW * 0.08, 0, -carH * 0.02, carW * 0.62);
+      ctx.save();
+      ctx.globalAlpha = shadowScale;
+      const outerSh = ctx.createRadialGradient(0, -carH * 0.02, carW * 0.08, 0, -carH * 0.02, carW * 0.62 * shadowScale);
       outerSh.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
       outerSh.addColorStop(0.55, 'rgba(0, 0, 0, 0.42)');
       outerSh.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = outerSh;
       ctx.beginPath();
-      ctx.ellipse(0, -carH * 0.02, carW * 0.58, carH * 0.16, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -carH * 0.02, carW * 0.58 * shadowScale, carH * 0.16 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Tight dark tire contact patches
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-      ctx.beginPath();
-      ctx.ellipse(-carW * 0.36, -carH * 0.01, carW * 0.14, carH * 0.045, 0, 0, Math.PI * 2);
-      ctx.ellipse(carW * 0.36, -carH * 0.01, carW * 0.14, carH * 0.045, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (altitudeMeters < 0.4) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(-carW * 0.36, -carH * 0.01, carW * 0.14, carH * 0.045, 0, 0, Math.PI * 2);
+        ctx.ellipse(carW * 0.36, -carH * 0.01, carW * 0.14, carH * 0.045, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Crimson brake-light reflection pool on asphalt behind rear bumper
-      if (braking || wetAsphalt) {
+      if ((braking || wetAsphalt) && altitudeMeters < 0.6) {
         const refAlpha = braking ? (wetAsphalt ? 0.46 : 0.22) : 0.16;
         const refGrad = ctx.createRadialGradient(0, carH * 0.06, 2, 0, carH * 0.06, carW * 0.48);
         refGrad.addColorStop(0, `rgba(255, 38, 48, ${refAlpha})`);
@@ -1951,7 +1995,12 @@ export class RealLifeRenderer {
         ctx.ellipse(0, carH * 0.06, carW * 0.46, carH * 0.13, 0, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
     }
+
+    // Apply vertical jump lift & roll to car body
+    if (liftPx > 0.2) ctx.translate(0, -liftPx);
+    if (rollRad) ctx.rotate(rollRad);
 
     // 3. Draw Photorealistic Multi-Class Rear Car Body
     if (sprite) {
@@ -1961,15 +2010,44 @@ export class RealLifeRenderer {
       ctx.fillRect(-carW * 0.45, -carH * 0.85, carW * 0.9, carH * 0.8);
     }
 
-    // 4. Sculpted GT Carbon Fiber Wing upgrade (only when GT wing explicitly fitted on non-hyper cars)
+    // 3b. Subtle Slurp / Shield Energy Rim Aura in Battle Royale when shield > 0
+    if (!isGhost && shieldRatio && shieldRatio > 0.05 && carW > 24) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const shG = ctx.createRadialGradient(0, -carH * 0.45, carW * 0.18, 0, -carH * 0.45, carW * 0.58);
+      shG.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      shG.addColorStop(0.75, `rgba(56, 189, 248, ${0.12 * shieldRatio})`);
+      shG.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      ctx.fillStyle = shG;
+      ctx.beginPath();
+      ctx.ellipse(0, -carH * 0.46, carW * 0.56, carH * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3c. Tactical Roof-Mounted Combat Turret in Battle Royale
+    if (!isGhost && combatArmed && carW > 32) {
+      const ty = -carH * 0.92;
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = Math.max(1, carW * 0.008);
+      ctx.beginPath();
+      ctx.roundRect(-carW * 0.11, ty - carH * 0.08, carW * 0.22, carH * 0.10, 3);
+      ctx.fill();
+      ctx.stroke();
+      // Twin dark gun barrels
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-carW * 0.045, ty - carH * 0.18, carW * 0.025, carH * 0.12);
+      ctx.fillRect(carW * 0.02, ty - carH * 0.18, carW * 0.025, carH * 0.12);
+    }
+
+    // 4. Sculpted GT Carbon Fiber Wing upgrade
     if (!isGhost && carW > 46 && spoilerStyle === 'gt' && carClass !== 'hyper') {
       const wingY = carClass === 'muscle' ? -carH * 0.80 : -carH * 0.94;
       const strutH = carH * 0.13;
-      // CNC aluminum swan-neck struts
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(-carW * 0.20, wingY, carW * 0.024, strutH);
       ctx.fillRect(carW * 0.176, wingY, carW * 0.024, strutH);
-      // Carbon airfoil with clearcoat top specular highlight
       const wg = ctx.createLinearGradient(0, wingY - carH * 0.04, 0, wingY + carH * 0.03);
       wg.addColorStop(0, '#475569');
       wg.addColorStop(0.35, '#181c24');
@@ -1978,13 +2056,12 @@ export class RealLifeRenderer {
       ctx.beginPath();
       ctx.roundRect(-carW * 0.43, wingY - carH * 0.038, carW * 0.86, Math.max(3, carH * 0.052), 2);
       ctx.fill();
-      // Endplates
       ctx.fillStyle = '#111827';
       ctx.fillRect(-carW * 0.445, wingY - carH * 0.068, carW * 0.024, carH * 0.095);
       ctx.fillRect(carW * 0.421, wingY - carH * 0.068, carW * 0.024, carH * 0.095);
     }
 
-    // 5. Realistic LED Taillight / Brake Light Bloom + Anamorphic Streak
+    // 5. Realistic LED Taillight / Brake Light Bloom
     if ((braking || weather === 'night') && !isGhost) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -2005,7 +2082,6 @@ export class RealLifeRenderer {
         ctx.fill();
       }
 
-      // Continuous horizontal LED lightbar glow for Muscle & Hypercar
       if (carClass === 'muscle' || carClass === 'hyper') {
         const barG = ctx.createLinearGradient(-carW * 0.40, ly, carW * 0.40, ly);
         barG.addColorStop(0, 'rgba(255, 30, 40, 0)');
@@ -2019,8 +2095,8 @@ export class RealLifeRenderer {
       ctx.restore();
     }
 
-    // 6. Multi-Layered Exhaust Backfire / Nitro Flames aligned to class exhaust tips
-    if (nitroActive && !isGhost) {
+    // 6. Multi-Layered Exhaust / Boost Trail Flames (supports Locker Boost Trail color!)
+    if ((nitroActive || altitudeMeters > 0.25) && !isGhost) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const tips =
@@ -2030,22 +2106,21 @@ export class RealLifeRenderer {
             ? [-0.27, -0.20, 0.20, 0.27]
             : [-0.29, -0.22, 0.22, 0.29];
       const ey = carClass === 'hyper' ? -carH * 0.17 : carClass === 'muscle' ? -carH * 0.15 : -carH * 0.17;
+      const midCol = trailColor || '#38bdf8';
       for (const tx of tips) {
         const ex = tx * carW;
-        const r = carW * (0.048 + Math.random() * 0.032);
-        const fg = ctx.createRadialGradient(ex, ey, 1, ex, ey, r * 1.4);
-        fg.addColorStop(0, 'rgba(245, 252, 255, 0.98)');
-        fg.addColorStop(0.35, 'rgba(56, 189, 248, 0.85)');
-        fg.addColorStop(0.7, 'rgba(37, 99, 235, 0.42)');
+        const r = carW * (0.052 + Math.random() * 0.036);
+        const fg = ctx.createRadialGradient(ex, ey, 1, ex, ey, r * 1.45);
+        fg.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+        fg.addColorStop(0.38, midCol);
         fg.addColorStop(1, 'rgba(37, 99, 235, 0)');
         ctx.fillStyle = fg;
         ctx.beginPath();
-        ctx.ellipse(ex, ey, r * 0.95, r * 1.35, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex, ey, r * 0.95, r * 1.4, 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Asphalt blue flame bounce under rear diffuser
-      const bounceG = ctx.createRadialGradient(0, carH * 0.04, 2, 0, carH * 0.04, carW * 0.42);
-      bounceG.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+      const bounceG = ctx.createRadialGradient(0, carH * 0.04, 2, 0, carH * 0.04, carW * 0.44);
+      bounceG.addColorStop(0, trailColor ? `${trailColor}66` : 'rgba(56, 189, 248, 0.36)');
       bounceG.addColorStop(1, 'rgba(37, 99, 235, 0)');
       ctx.fillStyle = bounceG;
       ctx.beginPath();
@@ -2054,16 +2129,36 @@ export class RealLifeRenderer {
       ctx.restore();
     }
 
-    if (label && carW > 24) {
-      ctx.fillStyle = 'rgba(8, 10, 16, 0.78)';
-      ctx.fillRect(-48, -carH - 26, 96, 20);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-      ctx.strokeRect(-48, -carH - 26, 96, 20);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label.slice(0, 14), 0, -carH - 16);
+    // 7. Enemy Name Tag + Fortnite Shield (Blue) & Health (Green) Bars
+    if ((label || hpRatio !== undefined) && carW > 20) {
+      const barW = clamp(carW * 0.65, 58, 96);
+      const topY = -carH - (combatArmed ? 34 : 26);
+      if (label) {
+        ctx.fillStyle = 'rgba(8, 12, 22, 0.82)';
+        ctx.fillRect(-barW * 0.5, topY, barW, 17);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.strokeRect(-barW * 0.5, topY, barW, 17);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label.slice(0, 14), 0, topY + 8.5);
+      }
+      if (hpRatio !== undefined) {
+        const barY = topY + 19;
+        // Shield bar (blue)
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+        ctx.fillRect(-barW * 0.5, barY, barW, 4);
+        if (shieldRatio && shieldRatio > 0) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-barW * 0.5, barY, barW * shieldRatio, 4);
+        }
+        // Health bar (green)
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+        ctx.fillRect(-barW * 0.5, barY + 5, barW, 5);
+        ctx.fillStyle = hpRatio > 0.35 ? '#22c55e' : '#ef4444';
+        ctx.fillRect(-barW * 0.5, barY + 5, barW * hpRatio, 5);
+      }
     }
 
     ctx.restore();
@@ -2080,6 +2175,8 @@ export class RealLifeRenderer {
       isPhoto: boolean;
       orbitDist: number;
       keys: { brake: boolean; drift: boolean };
+      fortnite?: FortniteMatchState | null;
+      trailColor?: string;
     },
     nowSec: number
   ) {
@@ -2114,7 +2211,8 @@ export class RealLifeRenderer {
         player.x,
         player.z,
         player.heading,
-        nowSec
+        nowSec,
+        params.fortnite
       );
       ctx.drawImage(this.world3d.renderer.domElement, 0, 0, W, H);
     }
@@ -2189,7 +2287,7 @@ export class RealLifeRenderer {
         ctx.fillRect(wPx * 0.14, hPx * 0.42, wPx * 0.22, hPx * 0.08);
       }
       if (nitro && !isGhost) {
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.95)';
+        ctx.fillStyle = params.trailColor || 'rgba(56, 189, 248, 0.95)';
         ctx.beginPath();
         ctx.arc(-wPx * 0.18, hPx * 0.54, wPx * 0.14, 0, Math.PI * 2);
         ctx.arc(wPx * 0.18, hPx * 0.54, wPx * 0.14, 0, Math.PI * 2);
@@ -2212,7 +2310,7 @@ export class RealLifeRenderer {
 
     if (ghostCar) drawTopCar(ghostCar.x, ghostCar.z, ghostCar.h, '#06b6d4', true, false, false, '');
     cars.forEach((c) => {
-      if (c !== player) {
+      if (c !== player && !c.eliminated) {
         drawTopCar(
           c.x,
           c.z,
@@ -2221,22 +2319,156 @@ export class RealLifeRenderer {
           false,
           !!c.braking,
           !!(c.nitroActive || (c.boostPadTimer || 0) > 0),
-          ''
+          params.fortnite?.enabled ? c.name : ''
         );
       }
     });
     remotes.forEach((r) => {
       drawTopCar(r.x, r.z, r.heading, r.colorHex || r.carDef.defaultColor, false, !!r.braking, !!r.nitroActive, r.name);
     });
-    drawTopCar(
-      player.x,
-      player.z,
-      player.heading,
-      player.colorHex || player.carDef.defaultColor,
-      false,
-      params.keys.brake || params.keys.drift,
-      Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
-      ''
-    );
+    if (!player.eliminated) {
+      drawTopCar(
+        player.x,
+        player.z,
+        player.heading,
+        player.colorHex || player.carDef.defaultColor,
+        false,
+        params.keys.brake || params.keys.drift,
+        Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
+        ''
+      );
+    }
+  }
+
+  private drawFortnitePostOverlay(fortnite: FortniteMatchState, nowSec: number) {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+
+    // 1. Photorealistic Purple Storm Screen-Edge Vignette & Lightning Static
+    if (fortnite.enabled && fortnite.storm.playerInStorm) {
+      const pulse = 0.24 + Math.sin(nowSec * 5.2) * 0.06 + fortnite.storm.lightningFlash * 0.16;
+      const sg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.25, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+      sg.addColorStop(0, 'rgba(109, 40, 217, 0.05)');
+      sg.addColorStop(0.65, `rgba(124, 58, 237, ${pulse * 0.7})`);
+      sg.addColorStop(1, `rgba(76, 29, 149, ${Math.min(0.85, pulse * 1.65)})`);
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 2. Shield / Heal / Damage Screen-Edge Pulses
+    if (fortnite.damageFlash > 0.02) {
+      const dg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.35, W * 0.5, H * 0.5, Math.max(W, H) * 0.74);
+      dg.addColorStop(0, 'rgba(239, 68, 68, 0)');
+      dg.addColorStop(1, `rgba(239, 68, 68, ${fortnite.damageFlash * 0.42})`);
+      ctx.fillStyle = dg;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (fortnite.shieldFlash > 0.02) {
+      const shg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.38, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+      shg.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      shg.addColorStop(1, `rgba(56, 189, 248, ${fortnite.shieldFlash * 0.36})`);
+      ctx.fillStyle = shg;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (fortnite.healFlash > 0.02) {
+      const hg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.38, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+      hg.addColorStop(0, 'rgba(34, 197, 94, 0)');
+      hg.addColorStop(1, `rgba(34, 197, 94, ${fortnite.healFlash * 0.34})`);
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 3. Floating 3D-Projected Fortnite Damage Numbers
+    if (fortnite.damageTexts.length > 0 && this.world3d.available) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const dtItem of fortnite.damageTexts) {
+        const proj = this.world3d.projectWorldPoint(dtItem.x, dtItem.y, dtItem.z);
+        if (!proj.visible) continue;
+        const alpha = clamp(1 - dtItem.age / dtItem.maxAge, 0, 1);
+        ctx.globalAlpha = alpha;
+        ctx.font = dtItem.big ? '900 26px "Barlow Condensed", sans-serif' : '800 20px "Barlow Condensed", sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.strokeText(dtItem.text, proj.sx, proj.sy);
+        ctx.fillStyle = dtItem.color;
+        ctx.fillText(dtItem.text, proj.sx, proj.sy);
+      }
+      ctx.restore();
+    }
+
+    // 4. Tactical Center Crosshair & Hitmarker in Battle Royale
+    if (fortnite.enabled && !fortnite.victoryRoyale && !fortnite.eliminated) {
+      const cx = W * 0.5;
+      const cy = H * 0.45;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+      ctx.lineWidth = 2;
+      const gap = 7;
+      const arm = 10;
+      ctx.beginPath();
+      ctx.moveTo(cx - gap - arm, cy); ctx.lineTo(cx - gap, cy);
+      ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + gap + arm, cy);
+      ctx.moveTo(cx, cy - gap - arm); ctx.lineTo(cx, cy - gap);
+      ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + gap + arm);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dynamic Hitmarker X
+      if (fortnite.hitmarkerTimer > 0) {
+        const hm = 14;
+        ctx.strokeStyle = fortnite.hitmarkerColor || '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx - hm, cy - hm); ctx.lineTo(cx - 5, cy - 5);
+        ctx.moveTo(cx + hm, cy - hm); ctx.lineTo(cx + 5, cy - 5);
+        ctx.moveTo(cx - hm, cy + hm); ctx.lineTo(cx - 5, cy + 5);
+        ctx.moveTo(cx + hm, cy + hm); ctx.lineTo(cx + 5, cy + 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 5. Emote Celebration / Victory Royale Golden Fireworks
+    if (fortnite.emoteTimer > 0 || fortnite.victoryRoyale) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const count = fortnite.victoryRoyale ? 18 : 10;
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + nowSec * 1.4;
+        const dist = (fortnite.victoryRoyale ? 170 : 110) + Math.sin(nowSec * 5 + i) * 35;
+        const fx = W * 0.5 + Math.cos(ang) * dist;
+        const fy = H * 0.34 + Math.sin(ang) * dist * 0.52;
+        const r = 10 + (i % 3) * 6;
+        const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, r);
+        fg.addColorStop(0, '#fef08a');
+        fg.addColorStop(0.5, i % 2 === 0 ? 'rgba(56, 189, 248, 0.7)' : 'rgba(250, 204, 21, 0.7)');
+        fg.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fx, fy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (fortnite.emoteTimer > 0 && fortnite.emoteLabel) {
+        ctx.save();
+        ctx.font = '900 28px "Barlow Condensed", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(fortnite.emoteLabel, W * 0.5, H * 0.24);
+        ctx.fillText(fortnite.emoteLabel, W * 0.5, H * 0.24);
+        ctx.restore();
+      }
+    }
   }
 }
+
