@@ -2413,6 +2413,7 @@
               <button class="seg-btn" data-diff="easy">Easy</button>
               <button class="seg-btn active" data-diff="medium">Medium</button>
               <button class="seg-btn" data-diff="hard">Hard</button>
+              <button class="seg-btn" data-diff="pro">Pro</button>
             </div>
           </div>
         </div>
@@ -4019,6 +4020,130 @@
       return { idx: bestIdx, s: bestIdx / N, lateral, distSq: bestDistSq, samp };
     }
 
+    const AI_DIFFICULTY_PROFILES = {
+      easy: {
+        label: 'Easy',
+        baseSpeedMult: 0.92,
+        accelMult: 0.96,
+        gripMult: 1.06,
+        turnMult: 1.06,
+        upgradeShare: 0.55,
+        bonusUpgrade: 0.0,
+        curveStart: 0.78,
+        curveScale: 0.22,
+        maxCurvePenalty: 0.26,
+        nitroCurvMax: 0.34,
+        nitroStart: 62,
+        nitroStop: 32,
+        catchupMax: 0.11,
+        leadEaseMax: 0.05,
+        apexWeight: 0.40,
+        padSeek: 0.50,
+        hazardAvoid: 0.70,
+        piOffset: -15,
+        paceMin: 0.92,
+        paceMax: 0.98
+      },
+      medium: {
+        label: 'Medium',
+        baseSpeedMult: 0.98,
+        accelMult: 1.04,
+        gripMult: 1.12,
+        turnMult: 1.10,
+        upgradeShare: 0.90,
+        bonusUpgrade: 0.15,
+        curveStart: 0.90,
+        curveScale: 0.19,
+        maxCurvePenalty: 0.22,
+        nitroCurvMax: 0.44,
+        nitroStart: 42,
+        nitroStop: 15,
+        catchupMax: 0.16,
+        leadEaseMax: 0.02,
+        apexWeight: 0.58,
+        padSeek: 0.75,
+        hazardAvoid: 0.88,
+        piOffset: 10,
+        paceMin: 0.95,
+        paceMax: 1.02
+      },
+      hard: {
+        label: 'Hard',
+        baseSpeedMult: 1.03,
+        accelMult: 1.12,
+        gripMult: 1.20,
+        turnMult: 1.15,
+        upgradeShare: 1.05,
+        bonusUpgrade: 0.45,
+        curveStart: 1.02,
+        curveScale: 0.16,
+        maxCurvePenalty: 0.18,
+        nitroCurvMax: 0.52,
+        nitroStart: 28,
+        nitroStop: 8,
+        catchupMax: 0.22,
+        leadEaseMax: 0.0,
+        apexWeight: 0.70,
+        padSeek: 0.92,
+        hazardAvoid: 0.95,
+        piOffset: 32,
+        paceMin: 0.98,
+        paceMax: 1.04
+      },
+      pro: {
+        label: 'Pro',
+        baseSpeedMult: 1.08,
+        accelMult: 1.20,
+        gripMult: 1.28,
+        turnMult: 1.20,
+        upgradeShare: 1.15,
+        bonusUpgrade: 0.85,
+        curveStart: 1.12,
+        curveScale: 0.14,
+        maxCurvePenalty: 0.15,
+        nitroCurvMax: 0.58,
+        nitroStart: 20,
+        nitroStop: 5,
+        catchupMax: 0.26,
+        leadEaseMax: 0.0,
+        apexWeight: 0.76,
+        padSeek: 1.0,
+        hazardAvoid: 1.0,
+        piOffset: 55,
+        paceMin: 1.00,
+        paceMax: 1.06
+      }
+    };
+
+    function getAIDifficultyProfile(diff = game.difficulty) {
+      return AI_DIFFICULTY_PROFILES[diff] || AI_DIFFICULTY_PROFILES.medium;
+    }
+
+    function getCarRaceProgress(car) {
+      const preStart = (car.lap === 1 && car.checkpoints === 0 && car.s > 0.8) ? -1 : 0;
+      return car.lap + preStart + car.s;
+    }
+
+    function selectAIGridCars(playerCarDef, difficulty, count = 7) {
+      const profile = getAIDifficultyProfile(difficulty);
+      const playerPI = getCarPI(playerCarDef).pi;
+      const targetPI = clamp(playerPI + profile.piOffset, 640, 999);
+      const pool = CARS.filter(c => c.id !== playerCarDef.id);
+      const ranked = pool
+        .map(c => {
+          const pi = getCarPI(c).pi;
+          // Prefer cars near or above targetPI; penalize cars much weaker than the player
+          const delta = pi - targetPI;
+          const penalty = delta < 0 ? Math.abs(delta) * 1.45 : delta * 0.75;
+          return { car: c, pi, score: penalty + Math.random() * 18 };
+        })
+        .sort((a, b) => a.score - b.score)
+        .slice(0, count);
+      // Place highest-PI rivals near the front of the starting grid (P1–P3)
+      ranked.sort((a, b) => b.pi - a.pi);
+      return ranked.map(entry => entry.car);
+    }
+
     function createCarActor(carDef, customCfg, isPlayer, name, startGridIdx, showNameTag = false) {
       const N = activeTrackData.sampleCount;
       const row = Math.floor(startGridIdx / 2);
@@ -4030,6 +4155,9 @@
       const posX = samp.pos.x + samp.right.x * laneOff;
       const posZ = samp.pos.z + samp.right.z * laneOff;
       const heading = Math.atan2(samp.tangent.x, samp.tangent.z);
+      const profile = getAIDifficultyProfile();
+      const gridTier = clamp(1 - startGridIdx / 6, 0, 1); // 1.0 for P1, 0.0 for P7
+      const aiPace = profile.paceMin + gridTier * (profile.paceMax - profile.paceMin) + (Math.random() - 0.5) * 0.025;
 
       return {
         isPlayer,
@@ -4061,8 +4189,11 @@
         checkpoints: 0, // bitmask 1 (25%), 2 (50%), 4 (75%)
         finished: false,
         finishTime: 0,
-        aiLaneOffset: (Math.random() - 0.5) * (activeTrackData.halfW * 1.1),
-        aiPace: (0.86 + Math.random() * 0.14)
+        aiLaneOffset: clamp(laneOff * 0.55 + (Math.random() - 0.5) * 2.4, -activeTrackData.halfW * 0.42, activeTrackData.halfW * 0.42),
+        aiLaneShift: laneOff,
+        aiPace,
+        aiSkill: 0.88 + gridTier * 0.16,
+        aiNitroBurst: false
       };
     }
 
@@ -4145,10 +4276,10 @@
           game.player = player;
         }
       } else if (game.mode === 'race') {
-        // 7 AI opponents + Player starting P8
-        const pool = CARS.filter(c => c.id !== playerCarDef.id);
+        // 7 competitive PI-matched AI opponents + Player starting P8
+        const aiGridCars = selectAIGridCars(playerCarDef, game.difficulty, 7);
         for (let i = 0; i < 7; i++) {
-          const aiDef = pool[i % pool.length];
+          const aiDef = aiGridCars[i % aiGridCars.length];
           const aiColor = PAINT_COLORS[(i * 3 + 1) % PAINT_COLORS.length].hex;
           const aiCustom = { color: aiColor, wheels: WHEEL_STYLES[i % 4].id, spoiler: SPOILER_STYLES[(i + 1) % 4].id };
           const ai = createCarActor(aiDef, aiCustom, false, AI_NAMES[i], i);
@@ -4305,8 +4436,8 @@
         if (a.finished && b.finished) return a.finishTime - b.finishTime;
         if (a.finished) return -1;
         if (b.finished) return 1;
-        const progA = a.lap + a.s;
-        const progB = b.lap + b.s;
+        const progA = getCarRaceProgress(a);
+        const progB = getCarRaceProgress(b);
         return progB - progA;
       });
     }
@@ -4357,7 +4488,7 @@
         if (c.isPlayer) tr.style.background = 'rgba(255, 42, 85, 0.16)';
         const gap = c.finished
           ? formatTime(c.finishTime)
-          : `+${Math.max(0.4, (standings[0].lap + standings[0].s - (c.lap + c.s)) * 18).toFixed(2)}s`;
+          : `+${Math.max(0.4, (getCarRaceProgress(standings[0]) - getCarRaceProgress(c)) * 18).toFixed(2)}s`;
         tr.innerHTML = `
           <td class="tabular" style="font-weight:700;">${ordinal(i + 1)}</td>
           <td style="font-weight:${c.isPlayer ? 800 : 500};">${c.name}</td>
@@ -4481,7 +4612,16 @@
       const isRain = activeTrackData.isRain;
       const rainGripMult = isRain ? 0.84 : 1.0;
       const damageMult = car.damage >= 100 ? 0.65 : 1.0 - (car.damage * 0.0012);
-      const upg = car.isPlayer ? (saveData.upgrades || {}) : {};
+      const playerUpg = saveData.upgrades || {};
+      const aiProfile = car.isPlayer ? null : getAIDifficultyProfile();
+      const upg = car.isPlayer
+        ? playerUpg
+        : {
+            engine: (playerUpg.engine || 0) * aiProfile.upgradeShare + aiProfile.bonusUpgrade,
+            grip: (playerUpg.grip || 0) * aiProfile.upgradeShare + aiProfile.bonusUpgrade,
+            nitro: (playerUpg.nitro || 0) * aiProfile.upgradeShare + aiProfile.bonusUpgrade,
+            armor: (playerUpg.armor || 0) * aiProfile.upgradeShare
+          };
       const upgSpeedMult = 1 + (upg.engine || 0) * 0.05;
       const upgAccelMult = 1 + (upg.engine || 0) * 0.07;
       const upgGripMult = 1 + (upg.grip || 0) * 0.08;
@@ -4494,6 +4634,15 @@
       let steerIn = 0;
       let handbrake = false;
       let useNitro = false;
+      let aiSpeedMult = 1.0;
+      let aiAccelMult = 1.0;
+      let aiGripMult = 1.0;
+      let aiTurnMult = 1.0;
+
+      // Boost pad timer (evaluate before AI decision so bots never brake through a boost pad)
+      car.boostPadTimer = Math.max(0, (car.boostPadTimer || 0) - dt);
+      car.boostPadCooldown = Math.max(0, (car.boostPadCooldown || 0) - dt);
+      const padBoosting = car.boostPadTimer > 0;
 
       if (car.isPlayer) {
         const eff = getEffectiveInput();
@@ -4503,49 +4652,202 @@
         handbrake = eff.drift;
         useNitro = eff.nitro && car.nitro > 1 && throttle > 0;
       } else {
-        // AI Controller: spline lookahead + overtaking + corner braking
+        // Competitive AI Controller: apex racing line + boost-pad seeking + hazard avoidance + overtaking + catch-up
         const N = activeTrackData.sampleCount;
-        const lookSteps = 12 + Math.floor(car.speed * 0.25);
-        const targetSamp = activeTrackData.samples[(car.trackIdx + lookSteps) % N];
-        const aheadSamp = activeTrackData.samples[(car.trackIdx + 24) % N];
+        const samples = activeTrackData.samples;
+        const halfW = activeTrackData.halfW;
+        const maxTrackLat = halfW + activeTrackData.shoulder - 1.1;
+        const safeHalfW = Math.max(2.2, halfW - 2.4);
+        const curSamp = samples[car.trackIdx % N];
+        const curLat = (car.x - curSamp.pos.x) * curSamp.right.x + (car.z - curSamp.pos.z) * curSamp.right.z;
+        const wallRatio = Math.abs(curLat) / maxTrackLat;
+        const carFwdX = Math.sin(car.heading);
+        const carFwdZ = Math.cos(car.heading);
 
-        // Dynamic overtake offset if close behind another car
+        // Multi-horizon curvature lookahead scaled by speed
+        const nearOff = clamp(Math.round(5 + car.speed * 0.09), 5, 13);
+        const midOff = clamp(Math.round(11 + car.speed * 0.18), 11, 24);
+        const farOff = clamp(Math.round(19 + car.speed * 0.28), 19, 36);
+        const nearSamp = samples[(car.trackIdx + nearOff) % N];
+        const midSamp = samples[(car.trackIdx + midOff) % N];
+        const farSamp = samples[(car.trackIdx + farOff) % N];
+
+        const localCurv = Math.max(curSamp.curvature, nearSamp.curvature);
+        const maxCurv = Math.max(curSamp.curvature * 0.95, nearSamp.curvature, midSamp.curvature * 0.95, farSamp.curvature * 0.85);
+        const leadSignedCurv = Math.abs(midSamp.signedCurvature) >= Math.abs(nearSamp.signedCurvature)
+          ? midSamp.signedCurvature
+          : nearSamp.signedCurvature;
+
+        // Competitive rubber-banding relative to player progress
+        let progressGap = 0;
+        let rubberMult = 1.0;
+        if (game.player && !game.player.finished && !car.finished) {
+          progressGap = getCarRaceProgress(game.player) - getCarRaceProgress(car);
+          if (progressGap > 0.012) {
+            rubberMult = 1 + clamp((progressGap - 0.012) * 1.45, 0, aiProfile.catchupMax);
+          } else if (progressGap < -0.18 && aiProfile.leadEaseMax > 0) {
+            rubberMult = 1 - clamp((-progressGap - 0.18) * 0.35, 0, aiProfile.leadEaseMax);
+          }
+        }
+
+        aiSpeedMult = aiProfile.baseSpeedMult * car.aiPace * rubberMult;
+        aiAccelMult = aiProfile.accelMult * (0.94 + car.aiPace * 0.08) * (1 + Math.max(0, rubberMult - 1) * 1.4);
+        aiGripMult = aiProfile.gripMult;
+        aiTurnMult = aiProfile.turnMult;
+
+        // 1. Base racing line: cut cleanly toward inside apex (+right when signedCurvature > 0)
         let desiredOffset = car.aiLaneOffset;
+        if (Math.abs(leadSignedCurv) > 0.25) {
+          const apexStrength = clamp((Math.abs(leadSignedCurv) - 0.25) / 1.1, 0, 1);
+          const apexTarget = Math.sign(leadSignedCurv) * safeHalfW * 0.65 * aiProfile.apexWeight * clamp(car.aiSkill, 0.85, 1.05);
+          desiredOffset = desiredOffset * (1 - apexStrength * 0.75) + apexTarget * (apexStrength * 0.75);
+        }
+
+        // 2. Actively seek upcoming boost pads on straighter sections
+        const bpList = activeTrackData.boostPads;
+        if (bpList && maxCurv < 0.95 && aiProfile.padSeek > 0) {
+          let bestPadDist = 56;
+          let bestPadLat = null;
+          for (let bI = 0; bI < bpList.length; bI++) {
+            const pad = bpList[bI];
+            const dxp = pad.x - car.x;
+            const dzp = pad.z - car.z;
+            const fwdDot = dxp * carFwdX + dzp * carFwdZ;
+            if (fwdDot > 4 && fwdDot < bestPadDist) {
+              const padSamp = samples[Math.floor(((pad.s % 1) + 1) % 1 * N) % N];
+              const padLat = (pad.x - padSamp.pos.x) * padSamp.right.x + (pad.z - padSamp.pos.z) * padSamp.right.z;
+              if (Math.abs(padLat) <= safeHalfW + 0.8) {
+                bestPadDist = fwdDot;
+                bestPadLat = clamp(padLat, -safeHalfW, safeHalfW);
+              }
+            }
+          }
+          if (bestPadLat !== null) {
+            desiredOffset = desiredOffset * (1 - aiProfile.padSeek) + bestPadLat * aiProfile.padSeek;
+          }
+        }
+
+        // 3. Avoid solid on-track hazards (rockpile, tires, barrel)
+        const hzList = activeTrackData.hazards;
+        if (hzList && aiProfile.hazardAvoid > 0) {
+          let closestHzDist = 36;
+          let avoidTarget = null;
+          for (let hI = 0; hI < hzList.length; hI++) {
+            const hz = hzList[hI];
+            if (hz.hit || hz.kind === 'cone') continue;
+            const dxh = hz.x - car.x;
+            const dzh = hz.z - car.z;
+            const fwdDot = dxh * carFwdX + dzh * carFwdZ;
+            if (fwdDot > 2 && fwdDot < closestHzDist) {
+              const hzLat = (hz.x - curSamp.pos.x) * curSamp.right.x + (hz.z - curSamp.pos.z) * curSamp.right.z;
+              if (Math.abs(hzLat - desiredOffset) < 3.6) {
+                const roomRight = safeHalfW - hzLat;
+                const roomLeft = hzLat + safeHalfW;
+                const passOffset = roomRight >= roomLeft
+                  ? clamp(hzLat + 4.4, -safeHalfW, safeHalfW)
+                  : clamp(hzLat - 4.4, -safeHalfW, safeHalfW);
+                closestHzDist = fwdDot;
+                avoidTarget = passOffset;
+              }
+            }
+          }
+          if (avoidTarget !== null) {
+            desiredOffset = desiredOffset * (1 - aiProfile.hazardAvoid) + avoidTarget * aiProfile.hazardAvoid;
+          }
+        }
+
+        // 4. Clean overtaking in unified track-right coordinates (picks wider open side)
+        let closestCarDist = 24;
+        let overtakeOffset = null;
         for (let j = 0; j < game.cars.length; j++) {
           const other = game.cars[j];
           if (other === car) continue;
           const dx = other.x - car.x;
           const dz = other.z - car.z;
           const d2 = dx * dx + dz * dz;
-          if (d2 < 144) {
-            const fwdDot = dx * Math.sin(car.heading) + dz * Math.cos(car.heading);
-            if (fwdDot > 0 && fwdDot < 12) {
-              const sideDot = dx * Math.cos(car.heading) - dz * Math.sin(car.heading);
-              desiredOffset = sideDot > 0 ? -activeTrackData.halfW * 0.52 : activeTrackData.halfW * 0.52;
-              break;
+          if (d2 < 576) {
+            const fwdDot = dx * carFwdX + dz * carFwdZ;
+            if (fwdDot > 1.5 && fwdDot < closestCarDist) {
+              const otherSamp = samples[other.trackIdx % N];
+              const otherLat = (other.x - otherSamp.pos.x) * otherSamp.right.x + (other.z - otherSamp.pos.z) * otherSamp.right.z;
+              if (Math.abs(otherLat - desiredOffset) < 3.4) {
+                const roomRight = safeHalfW - otherLat;
+                const roomLeft = otherLat + safeHalfW;
+                overtakeOffset = roomRight >= roomLeft
+                  ? clamp(otherLat + 4.2, -safeHalfW, safeHalfW)
+                  : clamp(otherLat - 4.2, -safeHalfW, safeHalfW);
+                closestCarDist = fwdDot;
+              }
             }
           }
         }
+        if (overtakeOffset !== null) {
+          desiredOffset = overtakeOffset;
+        }
 
-        const tx = targetSamp.pos.x + targetSamp.right.x * desiredOffset;
-        const tz = targetSamp.pos.z + targetSamp.right.z * desiredOffset;
+        // 5. Wall-peel safety: pull away cleanly if close to either track barrier
+        if (wallRatio > 0.74) {
+          const pull = clamp((wallRatio - 0.74) / 0.22, 0, 1);
+          const recoveryTarget = -Math.sign(curLat) * safeHalfW * 0.35;
+          desiredOffset = desiredOffset * (1 - pull) + recoveryTarget * pull;
+        }
+
+        desiredOffset = clamp(desiredOffset, -safeHalfW, safeHalfW);
+        car.aiLaneShift = damp(car.aiLaneShift ?? desiredOffset, desiredOffset, 8.5, dt);
+
+        // Curvature-adaptive lookahead prevents corner-cutting chords from pinning AI on inside barriers
+        const baseLook = clamp(Math.round(4 + car.speed * 0.14), 4, 15);
+        const curvShrink = localCurv > 0.8 ? clamp(1 - (localCurv - 0.8) * 0.26, 0.35, 1) : 1;
+        const wallShrink = wallRatio > 0.78 ? 0.45 : 1;
+        const lookSteps = Math.max(3, Math.round(baseLook * curvShrink * wallShrink));
+
+        const targetSamp = samples[(car.trackIdx + lookSteps) % N];
+        const tx = targetSamp.pos.x + targetSamp.right.x * car.aiLaneShift;
+        const tz = targetSamp.pos.z + targetSamp.right.z * car.aiLaneShift;
         const targetHeading = Math.atan2(tx - car.x, tz - car.z);
         let diff = targetHeading - car.heading;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        steerIn = clamp(diff * 2.2, -1, 1);
+        steerIn = clamp(diff * 3.1, -1, 1);
 
-        const diffScale = game.difficulty === 'easy' ? 0.78 : game.difficulty === 'hard' ? 1.09 : 0.94;
-        const curvePenalty = clamp(aheadSamp.curvature * 1.4, 0, 0.48);
-        const desiredSpeed = phys.maxSpeed * car.aiPace * diffScale * (1 - curvePenalty);
+        // Tap drift only in very tight hairpins so AI carries speed around switchbacks
+        handbrake = Math.abs(diff) > 0.58 && car.speed > 36 && localCurv > 1.7;
 
-        if (car.speed < desiredSpeed) {
-          throttle = 0.95;
-          useNitro = game.difficulty === 'hard' && aheadSamp.curvature < 0.08 && car.nitro > 35;
-        } else if (car.speed > desiredSpeed + 7) {
-          brake = 0.75;
+        const curvePenalty = maxCurv > aiProfile.curveStart
+          ? clamp((maxCurv - aiProfile.curveStart) * aiProfile.curveScale, 0, aiProfile.maxCurvePenalty + (maxCurv > 2.2 ? 0.16 : 0))
+          : 0;
+        const effectiveTopSpd = phys.maxSpeed * upgSpeedMult * aiSpeedMult;
+        const desiredSpeed = effectiveTopSpd * (1 - curvePenalty);
+
+        // Nitro burst state machine with hysteresis so bots use meaningful boosts
+        const straightEnough = maxCurv < aiProfile.nitroCurvMax && Math.abs(diff) < 0.24 && wallRatio < 0.78;
+        const nitroTrigger = progressGap > 0.02
+          ? Math.max(14, aiProfile.nitroStart - 14)
+          : aiProfile.nitroStart;
+        if (!car.aiNitroBurst) {
+          if (straightEnough && car.nitro >= nitroTrigger && !padBoosting && car.speed > 18) {
+            car.aiNitroBurst = true;
+          }
+        } else if (car.nitro <= aiProfile.nitroStop || maxCurv > aiProfile.nitroCurvMax + 0.16 || Math.abs(diff) > 0.32 || wallRatio > 0.82) {
+          car.aiNitroBurst = false;
+        }
+        useNitro = car.aiNitroBurst && car.nitro > 1;
+
+        if (car.speed < 14) {
+          // Strong launch & wall recovery
+          throttle = 1.0;
+          brake = 0;
+        } else if ((padBoosting || useNitro) && maxCurv < 1.45) {
+          // Never slam brakes while boosting through straightaways or sweepers
+          throttle = 1.0;
+          brake = 0;
+        } else if (car.speed < desiredSpeed) {
+          throttle = 1.0;
+        } else if (car.speed > desiredSpeed + 7 && curvePenalty > 0.05) {
+          brake = clamp((car.speed - desiredSpeed - 5) / 18, 0.25, 0.9);
+          throttle = 0;
         } else {
-          throttle = 0.35;
+          throttle = 0.75;
         }
       }
 
@@ -4558,11 +4860,6 @@
       let fwdSpeed = car.vx * fwdX + car.vz * fwdZ;
       let latSpeed = car.vx * leftX + car.vz * leftZ;
 
-      // Boost pad timer & nitro state
-      car.boostPadTimer = Math.max(0, (car.boostPadTimer || 0) - dt);
-      car.boostPadCooldown = Math.max(0, (car.boostPadCooldown || 0) - dt);
-      const padBoosting = car.boostPadTimer > 0;
-
       car.nitroActive = useNitro;
       if (car.nitroActive) {
         car.nitro = Math.max(0, car.nitro - 26 * dt);
@@ -4571,8 +4868,8 @@
         car.nitro = Math.min(100, car.nitro + refillRate * dt);
       }
 
-      const maxSpd = phys.maxSpeed * upgSpeedMult * damageMult * (padBoosting ? 1.32 : car.nitroActive ? 1.26 : 1.0);
-      const accelForce = phys.accel * upgAccelMult * damageMult * (padBoosting ? 1.75 : car.nitroActive ? 1.55 : 1.0);
+      const maxSpd = phys.maxSpeed * upgSpeedMult * aiSpeedMult * damageMult * (padBoosting ? 1.32 : car.nitroActive ? 1.26 : 1.0);
+      const accelForce = phys.accel * upgAccelMult * aiAccelMult * damageMult * (padBoosting ? 1.75 : car.nitroActive ? 1.55 : 1.0);
       const effThrottle = padBoosting ? Math.max(throttle, 0.92) : throttle;
 
       // Acceleration / Braking / Reverse
@@ -4600,11 +4897,11 @@
       const speedSteerScale = clamp(absSpd / 10, 0, 1) * (1 - clamp(absSpd / 130, 0, 0.42));
       const reverseSign = fwdSpeed >= -0.5 ? 1 : -1;
       const driftTurnBoost = handbrake ? 1.38 : 1.0;
-      const yawRate = steerIn * phys.turnRate * upgTurnMult * speedSteerScale * driftTurnBoost * reverseSign;
+      const yawRate = steerIn * phys.turnRate * upgTurnMult * aiTurnMult * speedSteerScale * driftTurnBoost * reverseSign;
       car.heading += yawRate * dt;
 
       // Lateral grip & drift physics
-      const grip = (handbrake ? phys.grip * 0.28 : phys.grip * upgGripMult) * rainGripMult;
+      const grip = (handbrake ? phys.grip * 0.28 : phys.grip * upgGripMult * aiGripMult) * rainGripMult;
       latSpeed *= Math.exp(-grip * dt);
       if (handbrake && absSpd > 14) {
         fwdSpeed *= Math.exp(-0.65 * dt);
@@ -4717,8 +5014,8 @@
             car.boostPadCooldown = 0.75;
             car.nitro = Math.min(100, car.nitro + 25);
             pad.activeFlash = 0.75;
-            const boostedCap = phys.maxSpeed * upgSpeedMult * damageMult * 1.32;
-            const nextFwd = clamp(Math.max(fwdSpeed + 16, phys.maxSpeed * upgSpeedMult * 0.96), -18, boostedCap);
+            const boostedCap = phys.maxSpeed * upgSpeedMult * aiSpeedMult * damageMult * 1.32;
+            const nextFwd = clamp(Math.max(fwdSpeed + 16, phys.maxSpeed * upgSpeedMult * aiSpeedMult * 0.96), -18, boostedCap);
             car.vx = nFwdX * nextFwd + nLeftX * latSpeed;
             car.vz = nFwdZ * nextFwd + nLeftZ * latSpeed;
             car.speed = Math.hypot(car.vx, car.vz);
@@ -5389,7 +5686,7 @@
       renderStatBars(document.getElementById('setup-car-stats'), selCar.stats);
 
       const trObj = TRACKS.find(t => t.id === saveData.selectedTrack) || TRACKS[0];
-      const modeStr = game.mode === 'race' ? `${game.laps} Laps · ${game.difficulty}`
+      const modeStr = game.mode === 'race' ? `${game.laps} Laps · ${getAIDifficultyProfile().label}`
         : game.mode === 'online' ? `${game.laps} Laps · Online${lockSettings ? ' (Host Synced)' : ''}`
         : game.mode === 'timetrial' ? 'Time Trial' : 'Free Roam';
       document.getElementById('setup-summary-text').textContent = `${trObj.name} · ${selCar.name} · ${modeStr}`;
