@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { TrackWorldData, TrackSample } from './photoEngine';
-import type { FortniteMatchState } from './fortniteEngine';
 
 export interface ProjectedScreenPoint {
   sx: number;
@@ -823,229 +822,6 @@ function buildWallRibbonGeometry(
 }
 
 // ============================================================================
-// PHOTOREALISTIC FORTNITE PBR TEXTURE & 3D PROP GENERATORS
-// ============================================================================
-
-function createStormWallTexture(): THREE.CanvasTexture {
-  const W = 512;
-  const H = 512;
-  const [c, ctx] = makeCanvas(W, H);
-  const rng = seededRand(8821);
-
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, 'rgba(30, 12, 68, 0.0)');
-  grad.addColorStop(0.14, 'rgba(76, 29, 149, 0.56)');
-  grad.addColorStop(0.55, 'rgba(109, 40, 217, 0.68)');
-  grad.addColorStop(0.86, 'rgba(139, 92, 246, 0.78)');
-  grad.addColorStop(1, 'rgba(192, 132, 252, 0.92)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
-
-  // Swirling storm supercell cloud bands
-  for (let i = 0; i < 65; i++) {
-    const x = rng() * W;
-    const y = rng() * H;
-    const rx = 40 + rng() * 120;
-    const ry = 18 + rng() * 45;
-    const g = ctx.createRadialGradient(x, y, 2, x, y, rx);
-    g.addColorStop(0, `rgba(196, 181, 253, ${0.08 + rng() * 0.14})`);
-    g.addColorStop(1, 'rgba(76, 29, 149, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
-  }
-
-  // Driving vertical rain sheets
-  ctx.strokeStyle = 'rgba(233, 213, 255, 0.24)';
-  ctx.lineWidth = 1.4;
-  for (let i = 0; i < 210; i++) {
-    const x = rng() * W;
-    const y = rng() * H;
-    const len = 26 + rng() * 68;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + 7, y + len);
-    ctx.stroke();
-  }
-
-  // Jagged lightning filaments
-  ctx.strokeStyle = 'rgba(245, 208, 254, 0.78)';
-  ctx.lineWidth = 2.2;
-  for (let b = 0; b < 5; b++) {
-    let lx = (b + 0.3) * (W / 5);
-    let ly = 45 + rng() * 90;
-    ctx.beginPath();
-    ctx.moveTo(lx, ly);
-    for (let s = 0; s < 10; s++) {
-      lx += (rng() - 0.5) * 34;
-      ly += 36 + rng() * 14;
-      ctx.lineTo(lx, ly);
-    }
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.repeat.set(16, 1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createBuildMaterialTexture(kind: 'wood' | 'brick' | 'metal'): THREE.CanvasTexture {
-  const W = 256;
-  const H = 256;
-  const [c, ctx] = makeCanvas(W, H);
-  const rng = seededRand(kind === 'wood' ? 113 : kind === 'brick' ? 229 : 337);
-
-  if (kind === 'wood') {
-    ctx.fillStyle = '#7c4d25';
-    ctx.fillRect(0, 0, W, H);
-    const planks = 6;
-    const ph = H / planks;
-    for (let i = 0; i < planks; i++) {
-      const shade = Math.floor((rng() - 0.5) * 26);
-      ctx.fillStyle = `rgb(${128 + shade}, ${82 + Math.floor(shade * 0.7)}, ${42 + Math.floor(shade * 0.4)})`;
-      ctx.fillRect(0, i * ph + 2, W, ph - 4);
-      // Wood grain streaks
-      ctx.strokeStyle = 'rgba(42, 22, 8, 0.28)';
-      ctx.lineWidth = 1.5;
-      for (let g = 0; g < 8; g++) {
-        ctx.beginPath();
-        const gy = i * ph + 4 + rng() * (ph - 8);
-        ctx.moveTo(0, gy);
-        ctx.lineTo(W, gy + (rng() - 0.5) * 5);
-        ctx.stroke();
-      }
-      // Nail heads
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(10, i * ph + ph * 0.5 - 2, 4, 4);
-      ctx.fillRect(W - 14, i * ph + ph * 0.5 - 2, 4, 4);
-    }
-  } else if (kind === 'brick') {
-    ctx.fillStyle = '#9ca3af'; // mortar
-    ctx.fillRect(0, 0, W, H);
-    const rows = 8;
-    const cols = 4;
-    const rh = H / rows;
-    const cw = W / cols;
-    for (let r = 0; r < rows; r++) {
-      const offset = (r % 2) * (cw * 0.5);
-      for (let col = -1; col <= cols; col++) {
-        const d = Math.floor((rng() - 0.5) * 32);
-        ctx.fillStyle = `rgb(${158 + d}, ${64 + Math.floor(d * 0.4)}, ${48 + Math.floor(d * 0.3)})`;
-        ctx.fillRect(col * cw + offset + 3, r * rh + 3, cw - 6, rh - 6);
-      }
-    }
-  } else {
-    // Corrugated steel + rivets
-    const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#64748b');
-    g.addColorStop(0.5, '#94a3b8');
-    g.addColorStop(1, '#475569');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 24) {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-      ctx.fillRect(0, y, W, 6);
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.22)';
-      ctx.fillRect(0, y + 6, W, 4);
-    }
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(4, 4, W - 8, H - 8);
-    ctx.fillStyle = '#cbd5e1';
-    for (let x = 18; x < W; x += 36) {
-      ctx.beginPath(); ctx.arc(x, 14, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(x, H - 14, 3, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
-function buildPhotorealBattleBus(): THREE.Group {
-  const group = new THREE.Group();
-
-  // Metallic Cobalt Blue Bus Chassis
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.26, metalness: 0.72 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.8 });
-  const glowWinMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.88, metalness: 0.1 });
-
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, 11.4), bodyMat);
-  hull.position.set(0, 0, 0);
-  group.add(hull);
-
-  // Nose hood
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.85, 2.2), bodyMat);
-  hood.position.set(0, -0.65, 6.4);
-  group.add(hood);
-
-  // Illuminated Windshield & Side Windows
-  const winFront = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.25), glowWinMat);
-  winFront.position.set(0, 0.55, 5.72);
-  group.add(winFront);
-
-  const sideWinGeo = new THREE.BoxGeometry(3.46, 0.95, 8.2);
-  const sideWins = new THREE.Mesh(sideWinGeo, glowWinMat);
-  sideWins.position.set(0, 0.52, -0.4);
-  group.add(sideWins);
-
-  // Steel Bumpers & Wheels
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.5, 0.45), trimMat);
-  bumper.position.set(0, -1.35, 7.6);
-  group.add(bumper);
-
-  const wheelGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.55, 14);
-  wheelGeo.rotateZ(Math.PI / 2);
-  for (const sx of [-1.7, 1.7]) {
-    for (const sz of [-3.4, 3.8]) {
-      const w = new THREE.Mesh(wheelGeo, tireMat);
-      w.position.set(sx, -1.5, sz);
-      group.add(w);
-    }
-  }
-
-  // Hot-Air Burner Flame above roof
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.6, 12), flameMat);
-  flame.position.set(0, 2.9, 0);
-  group.add(flame);
-
-  // 4 Steel Tether Cables
-  const cableGeo = new THREE.CylinderGeometry(0.08, 0.08, 6.8, 6);
-  for (const cx of [-1.4, 1.4]) {
-    for (const cz of [-2.4, 2.4]) {
-      const cable = new THREE.Mesh(cableGeo, trimMat);
-      cable.position.set(cx, 4.6, cz);
-      group.add(cable);
-    }
-  }
-
-  // Iconic Blue & Gold Balloon Canopy
-  const [bc, bctx] = makeCanvas(256, 128);
-  for (let i = 0; i < 8; i++) {
-    bctx.fillStyle = i % 2 === 0 ? '#1d4ed8' : '#38bdf8';
-    bctx.fillRect(i * 32, 0, 32, 128);
-  }
-  bctx.fillStyle = '#facc15';
-  bctx.fillRect(0, 52, 256, 22);
-  const balloonTex = new THREE.CanvasTexture(bc);
-  balloonTex.colorSpace = THREE.SRGBColorSpace;
-  const balloonMat = new THREE.MeshStandardMaterial({ map: balloonTex, roughness: 0.48, metalness: 0.12 });
-  const balloon = new THREE.Mesh(new THREE.SphereGeometry(6.4, 20, 16), balloonMat);
-  balloon.scale.set(1.0, 1.22, 1.0);
-  balloon.position.set(0, 12.2, 0);
-  group.add(balloon);
-
-  return group;
-}
-
-// ============================================================================
 // MAIN THREE.JS PBR REAL-LIFE 3D WORLD ENGINE
 // ============================================================================
 
@@ -1055,7 +831,6 @@ export class RealWorld3DEngine {
   scene!: THREE.Scene;
   camera!: THREE.PerspectiveCamera;
   worldGroup!: THREE.Group;
-  fortniteGroup!: THREE.Group;
 
   sunLight!: THREE.DirectionalLight;
   hemiLight!: THREE.HemisphereLight;
@@ -1066,20 +841,6 @@ export class RealWorld3DEngine {
   skyDome: THREE.Mesh | null = null;
   oceanMesh: THREE.Mesh | null = null;
   oceanNormalTex: THREE.CanvasTexture | null = null;
-
-  // Photorealistic Fortnite 3D entities
-  stormWallMesh: THREE.Mesh | null = null;
-  stormWallTex: THREE.CanvasTexture | null = null;
-  stormWallMat: THREE.MeshBasicMaterial | null = null;
-  battleBusMesh: THREE.Group | null = null;
-  fnLootMeshes = new Map<number, THREE.Group>();
-  fnBuildMeshes = new Map<number, THREE.Group>();
-  fnProjMeshes = new Map<number, THREE.Mesh>();
-  fnExpMeshes = new Map<number, THREE.Mesh>();
-  fnBuildMats: Record<'wood' | 'brick' | 'metal', THREE.MeshStandardMaterial> | null = null;
-  fnBulletGeo: THREE.SphereGeometry | null = null;
-  fnRocketGeo: THREE.ConeGeometry | null = null;
-  fnExpGeo: THREE.SphereGeometry | null = null;
 
   boostPadMeshes: Array<{ id: number; mat: THREE.MeshStandardMaterial }> = [];
   coinMeshes: Array<{ id: number; mesh: THREE.Mesh; baseY: number; phase: number }> = [];
@@ -1116,24 +877,22 @@ export class RealWorld3DEngine {
       this.camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.35, 1600);
       this.worldGroup = new THREE.Group();
       this.scene.add(this.worldGroup);
-      this.fortniteGroup = new THREE.Group();
-      this.scene.add(this.fortniteGroup);
 
-      this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.94);
+      this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.9);
       this.scene.add(this.hemiLight);
 
-      this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.55);
+      this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.4);
       this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.width = 2048;
-      this.sunLight.shadow.mapSize.height = 2048;
+      this.sunLight.shadow.mapSize.width = 1024;
+      this.sunLight.shadow.mapSize.height = 1024;
       this.sunLight.shadow.camera.near = 5;
-      this.sunLight.shadow.camera.far = 280;
-      const d = 92;
+      this.sunLight.shadow.camera.far = 260;
+      const d = 82;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.0004;
+      this.sunLight.shadow.bias = -0.0005;
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
 
@@ -1149,38 +908,6 @@ export class RealWorld3DEngine {
       this.pmremGen = new THREE.PMREMGenerator(this.renderer);
       this.skidGeo = new THREE.PlaneGeometry(0.42, 1.65);
       this.skidGeo.rotateX(-Math.PI / 2);
-
-      // Photorealistic Fortnite Storm Supercell Wall
-      this.stormWallTex = createStormWallTexture();
-      const stormGeo = new THREE.CylinderGeometry(1, 1, 240, 64, 1, true);
-      this.stormWallMat = new THREE.MeshBasicMaterial({
-        map: this.stormWallTex,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        fog: false
-      });
-      this.stormWallMesh = new THREE.Mesh(stormGeo, this.stormWallMat);
-      this.stormWallMesh.visible = false;
-      this.stormWallMesh.renderOrder = 8;
-      this.fortniteGroup.add(this.stormWallMesh);
-
-      // Photorealistic 3D Battle Bus
-      this.battleBusMesh = buildPhotorealBattleBus();
-      this.battleBusMesh.visible = false;
-      this.fortniteGroup.add(this.battleBusMesh);
-
-      // Shared PBR Build Materials (Wood, Brick, Metal)
-      this.fnBuildMats = {
-        wood: new THREE.MeshStandardMaterial({ map: createBuildMaterialTexture('wood'), roughness: 0.85, metalness: 0.05 }),
-        brick: new THREE.MeshStandardMaterial({ map: createBuildMaterialTexture('brick'), roughness: 0.9, metalness: 0.04 }),
-        metal: new THREE.MeshStandardMaterial({ map: createBuildMaterialTexture('metal'), roughness: 0.34, metalness: 0.82 })
-      };
-      this.fnBulletGeo = new THREE.SphereGeometry(0.24, 8, 8);
-      this.fnRocketGeo = new THREE.ConeGeometry(0.38, 1.8, 10);
-      this.fnRocketGeo.rotateX(Math.PI / 2);
-      this.fnExpGeo = new THREE.SphereGeometry(1, 16, 12);
 
       this.available = true;
     } catch {
@@ -2166,264 +1893,13 @@ export class RealWorld3DEngine {
     }
   }
 
-  private syncFortniteWorld(fortnite: FortniteMatchState | null | undefined, nowSec: number) {
-    // Clear active dynamic entities when Fortnite state is absent
-    if (!fortnite) {
-      if (this.stormWallMesh) this.stormWallMesh.visible = false;
-      if (this.battleBusMesh) this.battleBusMesh.visible = false;
-      this.fnLootMeshes.forEach((m) => this.fortniteGroup.remove(m));
-      this.fnLootMeshes.clear();
-      this.fnBuildMeshes.forEach((m) => this.fortniteGroup.remove(m));
-      this.fnBuildMeshes.clear();
-      this.fnProjMeshes.forEach((m) => this.fortniteGroup.remove(m));
-      this.fnProjMeshes.clear();
-      this.fnExpMeshes.forEach((m) => this.fortniteGroup.remove(m));
-      this.fnExpMeshes.clear();
-      return;
-    }
-
-    // 1. Photorealistic 3D Storm Wall Supercell Cylinder
-    if (this.stormWallMesh && this.stormWallTex && this.stormWallMat) {
-      if (fortnite.enabled && fortnite.storm.active) {
-        this.stormWallMesh.visible = true;
-        const r = Math.max(20, fortnite.storm.currentRadius);
-        this.stormWallMesh.position.set(fortnite.storm.centerX, 118, fortnite.storm.centerZ);
-        this.stormWallMesh.scale.set(r, 1, r);
-        this.stormWallMesh.rotation.y = nowSec * 0.045;
-        this.stormWallTex.offset.x = (nowSec * 0.08) % 1;
-        this.stormWallMat.opacity = 0.68 + fortnite.storm.lightningFlash * 0.25;
-      } else {
-        this.stormWallMesh.visible = false;
-      }
-    }
-
-    // 2. Photorealistic 3D Battle Bus Flyover
-    if (this.battleBusMesh) {
-      if (fortnite.enabled && fortnite.bus.active) {
-        this.battleBusMesh.visible = true;
-        this.battleBusMesh.position.set(
-          fortnite.bus.x,
-          fortnite.bus.y + Math.sin(nowSec * 2.2) * 1.1,
-          fortnite.bus.z
-        );
-        this.battleBusMesh.rotation.y = fortnite.bus.heading;
-        this.battleBusMesh.rotation.z = Math.sin(nowSec * 1.6) * 0.05;
-      } else {
-        this.battleBusMesh.visible = false;
-      }
-    }
-
-    // 3. Sync Loot Chests, Slurp Barrels & Parachuting Supply Drops
-    const seenLoot = new Set<number>();
-    if (fortnite.enabled) {
-      for (const item of fortnite.loot) {
-        if (item.opened) continue;
-        seenLoot.add(item.id);
-        let grp = this.fnLootMeshes.get(item.id);
-        if (!grp) {
-          grp = new THREE.Group();
-          if (item.kind === 'chest') {
-            const box = new THREE.Mesh(
-              new THREE.BoxGeometry(1.7, 1.15, 1.15),
-              new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.35, metalness: 0.65 })
-            );
-            box.position.y = 0.62;
-            box.castShadow = true;
-            const trim = new THREE.Mesh(
-              new THREE.BoxGeometry(1.78, 0.24, 1.22),
-              new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.9, roughness: 0.22, metalness: 0.88 })
-            );
-            trim.position.y = 0.92;
-            const beam = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.18, 0.95, 16, 12, 1, true),
-              new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
-            );
-            beam.position.y = 8.4;
-            grp.add(box, trim, beam);
-          } else if (item.kind === 'slurp') {
-            const tank = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.68, 0.68, 1.55, 16),
-              new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0ea5e9, emissiveIntensity: 0.85, roughness: 0.16, metalness: 0.35 })
-            );
-            tank.position.y = 0.82;
-            tank.castShadow = true;
-            const rimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.85 });
-            const rimTop = new THREE.Mesh(new THREE.CylinderGeometry(0.73, 0.73, 0.14, 16), rimMat);
-            rimTop.position.y = 1.56;
-            const rimBot = new THREE.Mesh(new THREE.CylinderGeometry(0.73, 0.73, 0.14, 16), rimMat);
-            rimBot.position.y = 0.12;
-            grp.add(tank, rimTop, rimBot);
-          } else {
-            // Sky Supply Drop Crate + Tall Blue Beacon Flare + Parachute Canopy
-            const crate = new THREE.Mesh(
-              new THREE.BoxGeometry(2.3, 2.2, 2.3),
-              new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x1e40af, emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.65 })
-            );
-            crate.position.y = 1.1;
-            crate.castShadow = true;
-            const strap = new THREE.Mesh(
-              new THREE.BoxGeometry(2.38, 0.36, 2.38),
-              new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.85 })
-            );
-            strap.position.y = 1.1;
-            const flare = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.32, 1.4, 72, 12, 1, true),
-              new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
-            );
-            flare.position.y = 36;
-            const chute = new THREE.Mesh(
-              new THREE.SphereGeometry(3.6, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-              new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7, side: THREE.DoubleSide })
-            );
-            chute.name = 'chute';
-            chute.position.y = 5.6;
-            grp.add(crate, strap, flare, chute);
-          }
-          this.fortniteGroup.add(grp);
-          this.fnLootMeshes.set(item.id, grp);
-        }
-        grp.position.set(item.x, item.y + (item.kind === 'supply_drop' ? 0 : Math.sin(nowSec * 3.1 + item.phase) * 0.14), item.z);
-        if (item.kind !== 'supply_drop') {
-          grp.rotation.y = nowSec * 1.4 + item.phase;
-        } else {
-          const chute = grp.getObjectByName('chute');
-          if (chute) chute.visible = item.y > 0.6;
-        }
-      }
-    }
-    this.fnLootMeshes.forEach((mesh, id) => {
-      if (!seenLoot.has(id)) {
-        this.fortniteGroup.remove(mesh);
-        this.fnLootMeshes.delete(id);
-      }
-    });
-
-    // 4. Sync Player-Built Photorealistic Wood / Brick / Metal Structures
-    const seenBuilds = new Set<number>();
-    if (this.fnBuildMats) {
-      for (const b of fortnite.builds) {
-        if (b.hp <= 0) continue;
-        seenBuilds.add(b.id);
-        let grp = this.fnBuildMeshes.get(b.id);
-        if (!grp) {
-          grp = new THREE.Group();
-          const mat = this.fnBuildMats[b.material];
-          if (b.kind === 'wall') {
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.6, 0.55), mat);
-            wall.position.y = 1.8;
-            wall.castShadow = true;
-            wall.receiveShadow = true;
-            grp.add(wall);
-          } else if (b.kind === 'ramp') {
-            const ramp = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.42, 7.6), mat);
-            ramp.position.set(0, 1.35, 0);
-            ramp.rotation.x = -0.36;
-            ramp.castShadow = true;
-            ramp.receiveShadow = true;
-            // High-visibility safety stripe rails on edges
-            const railMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-            for (const sx of [-3.3, 3.3]) {
-              const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 7.6), railMat);
-              rail.position.set(sx, 1.42, 0);
-              rail.rotation.x = -0.36;
-              grp.add(rail);
-            }
-            grp.add(ramp);
-          } else {
-            const padBase = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.7, 0.25, 8), mat);
-            padBase.position.y = 0.14;
-            const ring = new THREE.Mesh(
-              new THREE.RingGeometry(1.4, 2.9, 24),
-              new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-            );
-            ring.rotation.x = -Math.PI / 2;
-            ring.position.y = 0.29;
-            grp.add(padBase, ring);
-          }
-          grp.position.set(b.x, 0, b.z);
-          grp.rotation.y = b.heading;
-          this.fortniteGroup.add(grp);
-          this.fnBuildMeshes.set(b.id, grp);
-        }
-      }
-    }
-    this.fnBuildMeshes.forEach((mesh, id) => {
-      if (!seenBuilds.has(id)) {
-        this.fortniteGroup.remove(mesh);
-        this.fnBuildMeshes.delete(id);
-      }
-    });
-
-    // 5. Sync 3D Projectiles (Turret Tracers & Rockets)
-    const seenProj = new Set<number>();
-    if (fortnite.enabled && this.fnBulletGeo && this.fnRocketGeo) {
-      for (const p of fortnite.projectiles) {
-        seenProj.add(p.id);
-        let mesh = this.fnProjMeshes.get(p.id);
-        if (!mesh) {
-          const isRocket = p.kind === 'rocket';
-          const mat = new THREE.MeshBasicMaterial({
-            color: isRocket ? 0xf97316 : p.ownerIsPlayer ? 0xfef08a : 0xff4d6d
-          });
-          mesh = new THREE.Mesh(isRocket ? this.fnRocketGeo : this.fnBulletGeo, mat);
-          this.fortniteGroup.add(mesh);
-          this.fnProjMeshes.set(p.id, mesh);
-        }
-        mesh.position.set(p.x, p.y, p.z);
-        if (p.kind === 'rocket') {
-          mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
-        }
-      }
-    }
-    this.fnProjMeshes.forEach((mesh, id) => {
-      if (!seenProj.has(id)) {
-        this.fortniteGroup.remove(mesh);
-        (mesh.material as THREE.Material).dispose();
-        this.fnProjMeshes.delete(id);
-      }
-    });
-
-    // 6. Sync 3D Photorealistic Fireball Explosions
-    const seenExp = new Set<number>();
-    if (this.fnExpGeo) {
-      for (const ex of fortnite.explosions) {
-        seenExp.add(ex.id);
-        let mesh = this.fnExpMeshes.get(ex.id);
-        if (!mesh) {
-          const mat = new THREE.MeshBasicMaterial({
-            color: new THREE.Color(ex.color),
-            transparent: true,
-            opacity: 0.9,
-            depthWrite: false
-          });
-          mesh = new THREE.Mesh(this.fnExpGeo, mat);
-          this.fortniteGroup.add(mesh);
-          this.fnExpMeshes.set(ex.id, mesh);
-        }
-        const t = Math.min(1, ex.age / ex.maxAge);
-        const s = 0.8 + ex.radius * 0.58 * Math.pow(t, 0.45);
-        mesh.position.set(ex.x, ex.y + t * 1.8, ex.z);
-        mesh.scale.set(s, s * 0.85, s);
-        (mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (1 - t) * 0.85);
-      }
-    }
-    this.fnExpMeshes.forEach((mesh, id) => {
-      if (!seenExp.has(id)) {
-        this.fortniteGroup.remove(mesh);
-        (mesh.material as THREE.Material).dispose();
-        this.fnExpMeshes.delete(id);
-      }
-    });
-  }
-
   renderWorld(
     track: TrackWorldData,
     pose: World3DCameraPose,
     playerX: number,
     playerZ: number,
     playerHeading: number,
-    nowSec: number,
-    fortnite?: FortniteMatchState | null
+    nowSec: number
   ) {
     if (!this.available) return;
 
@@ -2511,9 +1987,6 @@ export class RealWorld3DEngine {
         }
       }
     }
-
-    // Sync real-life Fortnite 3D Storm Wall, Battle Bus, Loot, Builds, Projectiles & Explosions
-    this.syncFortniteWorld(fortnite, nowSec);
 
     this.renderer.render(this.scene, this.camera);
   }
