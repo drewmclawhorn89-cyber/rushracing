@@ -2,7 +2,7 @@
   "entities": {
     "RacingUserProfile": {
       "title": "RacingUserProfile",
-      "description": "Private owner-isolated Apex Rush Racing cloud save storing driver progression, credits, wins, unlocked cars, customizations, and preferences.",
+      "description": "Private owner-isolated Rush Racing cloud save storing driver progression, credits, wins, unlocked cars, shop upgrades, unlocked shop items, customizations, and preferences.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
@@ -13,6 +13,8 @@
         "xp": { "type": "number" },
         "wins": { "type": "number" },
         "unlockedCars": { "type": "array" },
+        "unlockedItems": { "type": "array" },
+        "upgrades": { "type": "object" },
         "custom": { "type": "object" },
         "selectedCar": { "type": "string", "maxLength": 24 },
         "selectedTrack": { "type": "string", "enum": ["city", "desert", "mountain", "coast"], "maxLength": 16 },

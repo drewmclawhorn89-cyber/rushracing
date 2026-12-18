@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Apex Rush Racing</title>
-  <meta name="description" content="Real-life photographic browser racing game with 8 customizable cars, 4 tracks, AI opponents, ghost time trials, free roam, photo mode, and Web Audio synthesis." />
-  <meta property="og:title" content="Apex Rush Racing" />
+  <title>Rush Racing</title>
+  <meta name="description" content="Real-life photographic browser racing game with customizable cars, tracks, AI opponents, ghost time trials, free roam, photo mode, and Web Audio synthesis." />
+  <meta property="og:title" content="Rush Racing" />
   <meta property="og:description" content="Real-life photographic browser racing game with 8 customizable cars, 4 tracks, AI opponents, ghost time trials, free roam, photo mode, and Web Audio synthesis." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -240,18 +240,6 @@
       max-width: 100%;
     }
 
-    .auth-device-tag {
-      font-size: 0.58rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      padding: 2px 5px;
-      border-radius: 3px;
-      background: rgba(0, 229, 255, 0.16);
-      color: var(--cyan);
-      border: 1px solid rgba(0, 229, 255, 0.35);
-      flex-shrink: 0;
-    }
-
     .auth-btn {
       display: inline-flex;
       align-items: center;
@@ -271,13 +259,17 @@
 
     .auth-google-btn {
       justify-content: center;
-      width: 100%;
-      padding: 10px 14px;
+      padding: 10px 16px;
       font-size: 0.88rem;
       background: #ffffff;
       border: 1px solid #d4d4d8;
       color: #1f1f23;
       transition: box-shadow 0.15s ease, transform 0.1s ease, background 0.15s ease;
+    }
+
+    .auth-slot .auth-google-btn {
+      padding: 8px 14px;
+      font-size: 0.84rem;
     }
 
     .auth-google-btn:hover:not(:disabled) {
@@ -297,95 +289,6 @@
 
     .auth-google-btn svg {
       flex-shrink: 0;
-    }
-
-    .auth-btn.auth-microsoft-btn {
-      justify-content: center;
-      width: 100%;
-      padding: 10px 14px;
-      font-size: 0.88rem;
-      background: #2f2f2f;
-      border: 1px solid #4a4a4a;
-      color: #ffffff;
-      transition: box-shadow 0.15s ease, transform 0.1s ease, background 0.15s ease;
-    }
-
-    .auth-btn.auth-microsoft-btn:hover:not(:disabled) {
-      background: #3d3d3d;
-      border-color: #6b6b6b;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-    }
-
-    .auth-btn.auth-microsoft-btn:active:not(:disabled) {
-      transform: translateY(1px);
-    }
-
-    .auth-btn.auth-microsoft-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .auth-microsoft-btn svg {
-      flex-shrink: 0;
-    }
-
-    .auth-divider {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 0.72rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      font-weight: 700;
-    }
-
-    .auth-divider::before,
-    .auth-divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
-    .auth-device-btn {
-      justify-content: center;
-      width: 100%;
-      padding: 11px 14px;
-      font-size: 0.9rem;
-      font-family: var(--font-display);
-      font-style: italic;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      background: var(--accent);
-      border: 1px solid var(--accent);
-      color: #09090b;
-    }
-
-    .auth-device-btn:hover:not(:disabled) {
-      filter: brightness(1.08);
-      border-color: var(--accent);
-    }
-
-    .auth-form-hint {
-      font-size: 0.72rem;
-      line-height: 1.45;
-      color: var(--text-muted);
-      margin-top: -2px;
-    }
-
-    .auth-link-btn {
-      align-self: center;
-      font-size: 0.76rem;
-      background: none;
-      border: none;
-      color: var(--cyan);
-      text-decoration: underline;
-      padding: 2px 0;
-    }
-
-    .auth-link-btn:hover {
-      color: var(--accent);
     }
 
     .auth-user-chip {
@@ -2199,6 +2102,129 @@
         top: max(58px, calc(var(--safe-top) + 46px));
       }
     }
+
+    /* SHOP TAB */
+    .shop-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      max-width: 1040px;
+    }
+
+    .shop-tabs {
+      flex: 0 1 auto;
+    }
+
+    .shop-status-msg {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--cyan);
+      min-height: 1.2em;
+    }
+
+    .shop-status-msg.error {
+      color: #f87171;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+      gap: 14px;
+      width: 100%;
+      max-width: 1040px;
+    }
+
+    .shop-card {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .shop-card.owned {
+      border-color: rgba(16, 185, 129, 0.42);
+    }
+
+    .shop-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .shop-card-title {
+      font-family: var(--font-display);
+      font-style: italic;
+      font-size: 1.18rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .shop-card-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .shop-lvl-pips {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .shop-pip {
+      flex: 1;
+      height: 7px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .shop-pip.filled {
+      background: var(--cyan);
+      border-color: var(--cyan);
+    }
+
+    .shop-finish-swatch {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .shop-card-foot {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .shop-price {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+
+    .shop-buy-btn {
+      padding: 9px 14px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      min-height: 38px;
+    }
   </style>
   <meta property="og:image" content="https://bolt.new/static/og_default.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -2212,7 +2238,7 @@
     <section id="screen-menu" class="screen active">
       <header class="menu-topbar">
         <div class="brand-lockup">
-          <div class="brand-title">APEX <span>RUSH</span> RACING</div>
+          <div class="brand-title"><span>RUSH</span> RACING</div>
         </div>
         <div class="profile-strip">
           <div class="profile-stat">Coins <strong id="menu-coins" class="tabular">0</strong></div>
@@ -2252,6 +2278,13 @@
               </div>
               <span class="arrow">→</span>
             </button>
+            <button id="btn-nav-shop">
+              <div class="tile-text">
+                <span>Shop</span>
+                <span class="tile-sub">Upgrades · Cars · Finishes</span>
+              </div>
+              <span class="arrow">→</span>
+            </button>
             <button id="btn-nav-leaderboard">
               <div class="tile-text">
                 <span>Rivals</span>
@@ -2266,10 +2299,10 @@
               </div>
               <span class="arrow">→</span>
             </button>
-            <button id="btn-nav-settings">
+            <button id="btn-nav-settings" style="grid-column: 1 / -1;">
               <div class="tile-text">
                 <span>Settings</span>
-                <span class="tile-sub">Weather &amp; Audio</span>
+                <span class="tile-sub">Weather · Audio · Controller</span>
               </div>
               <span class="arrow">→</span>
             </button>
@@ -2451,6 +2484,28 @@
       </div>
     </section>
 
+    <!-- SHOP -->
+    <section id="screen-shop" class="screen panel-screen">
+      <div class="panel-header">
+        <h2>Performance &amp; Car Shop</h2>
+        <div class="panel-header-right">
+          <span class="profile-stat">Credits <strong id="shop-coins" class="tabular" style="color:#fbbf24;">0</strong></span>
+          <button id="btn-shop-back" class="btn-back">Back to Menu</button>
+        </div>
+      </div>
+
+      <div class="shop-toolbar">
+        <div class="seg-row shop-tabs" id="shop-tabs">
+          <button class="seg-btn active" data-tab="upgrades">Performance Upgrades</button>
+          <button class="seg-btn" data-tab="cars">Dealership Cars</button>
+          <button class="seg-btn" data-tab="finishes">Custom Finishes</button>
+        </div>
+        <div id="shop-feedback" class="shop-status-msg" role="status" aria-live="polite"></div>
+      </div>
+
+      <div id="shop-grid" class="shop-grid"></div>
+    </section>
+
     <!-- LEADERBOARD -->
     <section id="screen-leaderboard" class="screen panel-screen">
       <div class="panel-header">
@@ -2496,9 +2551,9 @@
       </div>
 
       <div id="friends-auth-gate" class="section-block" style="max-width:680px; display:none;">
-        <div class="section-label">Driver Account Required</div>
+        <div class="section-label">Google Sign-In Required</div>
         <p style="font-size:0.88rem; color:var(--text-muted); line-height:1.5;">
-          Sign in with Google (or email) to unlock your permanent 6-character Friend Code, add racing friends, see when friends are in lobbies or races, and invite each other straight into multiplayer rooms.
+          Sign in with Google to unlock your permanent 6-character Friend Code, add racing friends, see when friends are in lobbies or races, and invite each other straight into multiplayer rooms.
         </p>
         <div id="friends-signin-slot" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;"></div>
       </div>
@@ -2604,7 +2659,7 @@
           <div class="section-label">Driver Account &amp; Save Data</div>
           <div id="settings-auth-box" style="display:flex; flex-direction:column; gap:10px;"></div>
           <p style="font-size:0.82rem; color:var(--text-muted);">
-            Progress, unlocked cars, customizations, and track records save locally and sync automatically to your Google or email account when signed in.
+            Progress, unlocked cars, customizations, and track records save locally and sync automatically to your Google account when signed in.
           </p>
           <div id="reset-confirm-row" style="display:flex; gap:10px; align-items:center;">
             <button id="btn-reset-save" class="btn-danger" style="padding:10px 16px; border-radius:6px; font-weight:700;">Reset Progress</button>
@@ -2653,6 +2708,10 @@
         <div class="hud-metric">
           <span class="hud-label">Total Time</span>
           <span id="hud-total-time" class="tabular" style="font-weight:700;">00:00.00</span>
+        </div>
+        <div class="hud-metric">
+          <span class="hud-label">Credits</span>
+          <span id="hud-coins" class="tabular" style="font-weight:800; color:#fbbf24;">0 Cr</span>
         </div>
         <div class="hud-metric">
           <span class="hud-label">Track</span>
@@ -2802,10 +2861,7 @@
     import { OnlineRoom, generateRoomCode, normalizeRoomCode, isOnlineConfigured, fetchPublicRooms } from '/src/online.ts';
     import { fetchTopTrackRecords, submitTrackRecord, GAME_TRACKS, isLeaderboardConfigured } from '/src/leaderboard.ts';
     import {
-      signInWithEmail,
-      signUpWithEmail,
       signInWithGoogle,
-      signInWithMicrosoft,
       completeGoogleRedirect,
       signOutGoogle,
       subscribeAuth,
@@ -2824,13 +2880,6 @@
       dismissRaceInvite,
       subscribeIncomingSocial
     } from '/src/firebase.ts';
-    import {
-      loadLocalSession,
-      signInLocal,
-      signOutLocal,
-      subscribeLocalAuth,
-      cleanLocalName
-    } from '/src/localAuth.ts';
 
     // =========================================================================
     // 1. DATA DEFINITIONS & PERSISTENT SAVE STATE
@@ -2846,6 +2895,44 @@
       { name: 'Copper Bronze', hex: '#c2410c' },
       { name: 'Midnight Indigo', hex: '#312e81' },
       { name: 'Acid Lime', hex: '#84cc16' }
+    ];
+
+    const SHOP_UPGRADES = [
+      {
+        id: 'engine',
+        name: 'Twin-Turbo Tune',
+        subtitle: '+5% Top Speed & +7% Acceleration per level across every race.',
+        costs: [450, 950, 1800],
+        effectLabel: (lvl) => lvl > 0 ? `+${lvl * 5}% Speed · +${lvl * 7}% Accel` : 'Stock ECU'
+      },
+      {
+        id: 'grip',
+        name: 'Track Tires & Aero',
+        subtitle: '+8% Cornering Grip & +4% Turn Response per level.',
+        costs: [400, 850, 1600],
+        effectLabel: (lvl) => lvl > 0 ? `+${lvl * 8}% Grip · +${lvl * 4}% Turn` : 'Street Compound'
+      },
+      {
+        id: 'nitro',
+        name: 'Pro Nitro System',
+        subtitle: '+22% NOS Refill Rate & +0.25s Boost Pad Surge per level.',
+        costs: [350, 750, 1400],
+        effectLabel: (lvl) => lvl > 0 ? `+${lvl * 22}% Refill · +${(lvl * 0.25).toFixed(2)}s Surge` : 'Standard Bottle'
+      },
+      {
+        id: 'armor',
+        name: 'Reinforced Chassis',
+        subtitle: '-22% Collision & Hazard Damage per level.',
+        costs: [300, 650, 1200],
+        effectLabel: (lvl) => lvl > 0 ? `-${lvl * 22}% Impact Damage` : 'Stock Frame'
+      }
+    ];
+
+    const SHOP_FINISHES = [
+      { id: 'finish_cyan', name: 'Hyper Cyan', hex: '#00e5ff', cost: 350, desc: 'Electric cyan metallic paint unlocked for all cars.' },
+      { id: 'finish_rose', name: 'Neon Crimson', hex: '#ff2a55', cost: 400, desc: 'Signature bright festival crimson gloss finish.' },
+      { id: 'finish_gold', name: '24K Trophy Gold', hex: '#fbbf24', cost: 650, desc: 'Championship gold metallic finish.' },
+      { id: 'finish_violet', name: 'Ultraviolet Shift', hex: '#a855f7', cost: 500, desc: 'Deep metallic violet pearl finish.' }
     ];
 
     const WHEEL_STYLES = [
@@ -3070,7 +3157,7 @@
       {
         id: 'koenigsegg',
         name: 'Koenig Jesko Absolut',
-        subtitle: 'Hypercar Apex · 300 MPH Bound',
+        subtitle: 'Hypercar Class · 300 MPH Bound',
         bodyType: 'hyper',
         defaultColor: '#38bdf8',
         unlockType: 'wins',
@@ -3323,7 +3410,7 @@
       {
         id: 'cliffs',
         name: 'Cliffside Crest',
-        desc: 'Sea spray, guardrails, and blind apexes over the surf.',
+        desc: 'Sea spray, guardrails, and blind corners over the surf.',
         roadWidth: 15,
         curbColors: ['#dc2626', '#f8fafc'],
         groundColor: 0x2a4a3a,
@@ -3418,6 +3505,8 @@
         selectedTrack: 'city',
         onlineName: '',
         unlockedCars: ['bmw'],
+        unlockedItems: [],
+        upgrades: { engine: 0, grip: 0, nitro: 0, armor: 0 },
         custom,
         settings: { weather: 'sunset', volume: 0.7, muted: false, touch: 'auto', rumble: true },
         leaderboards: Object.fromEntries(TRACKS.map(t => [t.id, []])),
@@ -3434,6 +3523,8 @@
         return {
           ...def,
           ...parsed,
+          unlockedItems: Array.isArray(parsed.unlockedItems) ? parsed.unlockedItems : [],
+          upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
           custom: { ...def.custom, ...(parsed.custom || {}) },
           settings: { ...def.settings, ...(parsed.settings || {}) },
           leaderboards: { ...def.leaderboards, ...(parsed.leaderboards || {}) },
@@ -3446,16 +3537,8 @@
 
     let saveData = loadSave();
     let currentAuthUser = null;
-    let localAuthUser = loadLocalSession();
-    let firebaseAuthUser = null;
     let authBusy = false;
     let authErrorMsg = '';
-
-    // True when the signed-in driver is an on-device profile rather than a
-    // Firebase account. Cloud-only features are skipped for these players.
-    function isLocalSession() {
-      return !!(currentAuthUser && currentAuthUser.isLocal);
-    }
     let cloudSyncTimer = null;
 
     function persistSave() {
@@ -3464,10 +3547,10 @@
       } catch {
         // Ignore quota errors cleanly
       }
-      if (currentAuthUser && !isLocalSession()) {
+      if (currentAuthUser) {
         if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
         cloudSyncTimer = setTimeout(() => {
-          if (currentAuthUser && !isLocalSession()) {
+          if (currentAuthUser) {
             saveUserCloudSave(currentAuthUser, saveData).catch((err) => {
               console.warn('Cloud save sync skipped:', err);
             });
@@ -3657,6 +3740,49 @@
         });
       }
 
+      playBoostPad() {
+        if (!this.started || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.28);
+        osc2.frequency.setValueAtTime(380, now);
+        osc2.frequency.exponentialRampToValueAtTime(1180, now + 0.3);
+        g.gain.setValueAtTime(0.01, now);
+        g.gain.linearRampToValueAtTime(0.24, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(g);
+        osc2.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(now + 0.37);
+        osc2.stop(now + 0.37);
+      }
+
+      playCoinPickup() {
+        if (!this.started || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [987.77, 1318.51];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const t0 = now + idx * 0.065;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.22, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(t0);
+          osc.stop(t0 + 0.17);
+        });
+      }
+
       playVictoryCheer() {
         if (!this.started || !this.ctx) return;
         const now = this.ctx.currentTime;
@@ -3783,6 +3909,7 @@
       lastPtrX: 0,
       lastPtrY: 0,
       pitCooldown: 0,
+      sessionCoins: 0,
       online: {
         room: null,
         remotes: new Map(),
@@ -3924,6 +4051,8 @@
         nitro: 100,
         damage: 0,
         nitroActive: false,
+        boostPadTimer: 0,
+        boostPadCooldown: 0,
         drifting: false,
         trackIdx: idx,
         s: idx / N,
@@ -4053,6 +4182,7 @@
       game.currentLapSamples = [];
       game.ghostSampleTimer = 0;
       game.pitCooldown = 0;
+      game.sessionCoins = 0;
 
       if (game.mode === 'freeroam') {
         game.countdown = 0;
@@ -4147,7 +4277,7 @@
       list.sort((a, b) => a.time - b.time);
       saveData.leaderboards[tid] = list.slice(0, 10);
       persistSave();
-      if (currentAuthUser && !isLocalSession()) {
+      if (currentAuthUser) {
         submitGlobalTrackRecord(currentAuthUser, {
           trackId: tid,
           carName: game.player.carDef.name,
@@ -4208,7 +4338,9 @@
       document.getElementById('res-pos').textContent = `${ordinal(playerRank)} / 8`;
       document.getElementById('res-total').textContent = formatTime(game.totalTime);
       document.getElementById('res-best').textContent = formatTime(game.bestSessionLap);
-      document.getElementById('res-rewards').textContent = `+${coins} Cr · +${xp} XP`;
+      document.getElementById('res-rewards').textContent = game.sessionCoins > 0
+        ? `+${coins} Cr (+${game.sessionCoins} Coins) · +${xp} XP`
+        : `+${coins} Cr · +${xp} XP`;
 
       const unlockEl = document.getElementById('res-unlock-msg');
       if (newUnlocks.length > 0) {
@@ -4287,7 +4419,9 @@
       persistSave();
       document.getElementById('res-total').textContent = formatTime(game.totalTime);
       document.getElementById('res-best').textContent = formatTime(game.bestSessionLap);
-      document.getElementById('res-rewards').textContent = `+${coins} Cr · +${xp} XP`;
+      document.getElementById('res-rewards').textContent = game.sessionCoins > 0
+        ? `+${coins} Cr (+${game.sessionCoins} Coins) · +${xp} XP`
+        : `+${coins} Cr · +${xp} XP`;
       const unlockEl = document.getElementById('res-unlock-msg');
       unlockEl.style.display = newUnlocks.length > 0 ? 'block' : 'none';
       if (newUnlocks.length > 0) unlockEl.textContent = `New Car Unlocked: ${newUnlocks.join(', ')}`;
@@ -4347,6 +4481,13 @@
       const isRain = activeTrackData.isRain;
       const rainGripMult = isRain ? 0.84 : 1.0;
       const damageMult = car.damage >= 100 ? 0.65 : 1.0 - (car.damage * 0.0012);
+      const upg = car.isPlayer ? (saveData.upgrades || {}) : {};
+      const upgSpeedMult = 1 + (upg.engine || 0) * 0.05;
+      const upgAccelMult = 1 + (upg.engine || 0) * 0.07;
+      const upgGripMult = 1 + (upg.grip || 0) * 0.08;
+      const upgTurnMult = 1 + (upg.grip || 0) * 0.04;
+      const upgNitroMult = 1 + (upg.nitro || 0) * 0.22;
+      const upgArmorMult = Math.max(0.3, 1 - (upg.armor || 0) * 0.22);
 
       let throttle = 0;
       let brake = 0;
@@ -4417,22 +4558,27 @@
       let fwdSpeed = car.vx * fwdX + car.vz * fwdZ;
       let latSpeed = car.vx * leftX + car.vz * leftZ;
 
-      // Nitro state & refill
+      // Boost pad timer & nitro state
+      car.boostPadTimer = Math.max(0, (car.boostPadTimer || 0) - dt);
+      car.boostPadCooldown = Math.max(0, (car.boostPadCooldown || 0) - dt);
+      const padBoosting = car.boostPadTimer > 0;
+
       car.nitroActive = useNitro;
       if (car.nitroActive) {
         car.nitro = Math.max(0, car.nitro - 26 * dt);
       } else {
-        const refillRate = car.drifting ? 18 : 5.5;
+        const refillRate = (car.drifting ? 18 : 5.5) * upgNitroMult;
         car.nitro = Math.min(100, car.nitro + refillRate * dt);
       }
 
-      const maxSpd = phys.maxSpeed * damageMult * (car.nitroActive ? 1.26 : 1.0);
-      const accelForce = phys.accel * damageMult * (car.nitroActive ? 1.55 : 1.0);
+      const maxSpd = phys.maxSpeed * upgSpeedMult * damageMult * (padBoosting ? 1.32 : car.nitroActive ? 1.26 : 1.0);
+      const accelForce = phys.accel * upgAccelMult * damageMult * (padBoosting ? 1.75 : car.nitroActive ? 1.55 : 1.0);
+      const effThrottle = padBoosting ? Math.max(throttle, 0.92) : throttle;
 
       // Acceleration / Braking / Reverse
-      if (throttle > 0) {
+      if (effThrottle > 0) {
         const speedFactor = 1.0 - Math.pow(Math.max(0, fwdSpeed) / maxSpd, 1.8) * 0.65;
-        fwdSpeed += throttle * accelForce * Math.max(0.25, speedFactor) * dt;
+        fwdSpeed += effThrottle * accelForce * Math.max(0.25, speedFactor) * dt;
       }
       if (brake > 0) {
         if (fwdSpeed > 2) {
@@ -4454,11 +4600,11 @@
       const speedSteerScale = clamp(absSpd / 10, 0, 1) * (1 - clamp(absSpd / 130, 0, 0.42));
       const reverseSign = fwdSpeed >= -0.5 ? 1 : -1;
       const driftTurnBoost = handbrake ? 1.38 : 1.0;
-      const yawRate = steerIn * phys.turnRate * speedSteerScale * driftTurnBoost * reverseSign;
+      const yawRate = steerIn * phys.turnRate * upgTurnMult * speedSteerScale * driftTurnBoost * reverseSign;
       car.heading += yawRate * dt;
 
       // Lateral grip & drift physics
-      const grip = (handbrake ? phys.grip * 0.28 : phys.grip) * rainGripMult;
+      const grip = (handbrake ? phys.grip * 0.28 : phys.grip * upgGripMult) * rainGripMult;
       latSpeed *= Math.exp(-grip * dt);
       if (handbrake && absSpd > 14) {
         fwdSpeed *= Math.exp(-0.65 * dt);
@@ -4497,7 +4643,7 @@
             const impact = Math.min(1, outVel / 45);
             audio.playCrash(impact);
             rumblePad(impact * 0.9, impact * 0.65, 160, 80);
-            car.damage = Math.min(100, car.damage + outVel * 0.42);
+            car.damage = Math.min(100, car.damage + outVel * 0.42 * upgArmorMult);
           }
         }
       }
@@ -4522,7 +4668,7 @@
           if (car.isPlayer) {
             audio.playCrash(0.22);
             rumblePad(0.2, 0.3, 90, 90);
-            car.damage = Math.min(100, car.damage + 1.5);
+            car.damage = Math.min(100, car.damage + 1.5 * upgArmorMult);
           }
         } else {
           const scrub = hz.kind === 'rockpile' ? 0.55 : 0.68;
@@ -4540,7 +4686,7 @@
             const impact = Math.min(1, spd / 40);
             audio.playCrash(Math.max(0.45, impact));
             rumblePad(impact * 0.95, impact * 0.7, 220, 70);
-            const dmgAmt = (hz.kind === 'rockpile' ? 11 : 8) * (0.5 + impact);
+            const dmgAmt = (hz.kind === 'rockpile' ? 11 : 8) * (0.5 + impact) * upgArmorMult;
             car.damage = Math.min(100, car.damage + dmgAmt);
             if (spd > 16) showBanner(hz.kind === 'rockpile' ? 'ROCKS!' : hz.kind === 'tires' ? 'TIRE STACK!' : 'BARREL HIT!', false, 1.2);
           }
@@ -4554,6 +4700,56 @@
           game.pitCooldown = 3.0;
           audio.playPitRepair();
           showBanner('PIT REPAIR COMPLETE', true, 2.0);
+        }
+      }
+
+      // Boost pad triggers (speed surge + temporary top-speed boost + nitro top-up)
+      const bpList = activeTrackData.boostPads;
+      if (bpList && car.boostPadCooldown <= 0) {
+        for (let bI = 0; bI < bpList.length; bI++) {
+          const pad = bpList[bI];
+          const dxp = car.x - pad.x;
+          const dzp = car.z - pad.z;
+          const along = dxp * pad.tx + dzp * pad.tz;
+          const across = dxp * pad.rx + dzp * pad.rz;
+          if (Math.abs(along) <= pad.len * 0.52 + 1.1 && Math.abs(across) <= pad.w * 0.52 + 0.95) {
+            car.boostPadTimer = 1.65 + (upg.nitro || 0) * 0.25;
+            car.boostPadCooldown = 0.75;
+            car.nitro = Math.min(100, car.nitro + 25);
+            pad.activeFlash = 0.75;
+            const boostedCap = phys.maxSpeed * upgSpeedMult * damageMult * 1.32;
+            const nextFwd = clamp(Math.max(fwdSpeed + 16, phys.maxSpeed * upgSpeedMult * 0.96), -18, boostedCap);
+            car.vx = nFwdX * nextFwd + nLeftX * latSpeed;
+            car.vz = nFwdZ * nextFwd + nLeftZ * latSpeed;
+            car.speed = Math.hypot(car.vx, car.vz);
+            if (car.isPlayer) {
+              audio.playBoostPad();
+              rumblePad(0.65, 0.85, 180, 35);
+              showBanner('TURBO BOOST!', true, 1.0);
+            }
+            break;
+          }
+        }
+      }
+
+      // Coin pickups (extra cash for player)
+      const coinList = activeTrackData.coinPickups;
+      if (car.isPlayer && coinList) {
+        for (let cI = 0; cI < coinList.length; cI++) {
+          const coin = coinList[cI];
+          if (coin.collected) continue;
+          const dxc = car.x - coin.x;
+          const dzc = car.z - coin.z;
+          if (dxc * dxc + dzc * dzc <= 2.9 * 2.9) {
+            coin.collected = true;
+            coin.respawnTimer = 15.0;
+            saveData.coins += coin.value;
+            game.sessionCoins += coin.value;
+            persistSave();
+            audio.playCoinPickup();
+            rumblePad(0.28, 0.45, 95, 25);
+            showBanner(`+${coin.value} COINS!`, true, 0.9);
+          }
         }
       }
 
@@ -4573,6 +4769,7 @@
     function resolveCarCollisions() {
       const cars = game.cars;
       const minDist = 2.6;
+      const upgArmorMult = Math.max(0.3, 1 - ((saveData.upgrades && saveData.upgrades.armor) || 0) * 0.22);
       for (let i = 0; i < cars.length; i++) {
         for (let j = i + 1; j < cars.length; j++) {
           const a = cars[i], b = cars[j];
@@ -4598,8 +4795,8 @@
                 const impact = Math.min(1, Math.abs(relNormal) / 35);
                 audio.playCrash(impact);
                 rumblePad(impact * 0.85, impact * 0.55, 150, 75);
-                if (a.isPlayer) a.damage = Math.min(100, a.damage + Math.abs(relNormal) * 0.55);
-                if (b.isPlayer) b.damage = Math.min(100, b.damage + Math.abs(relNormal) * 0.55);
+                if (a.isPlayer) a.damage = Math.min(100, a.damage + Math.abs(relNormal) * 0.55 * upgArmorMult);
+                if (b.isPlayer) b.damage = Math.min(100, b.damage + Math.abs(relNormal) * 0.55 * upgArmorMult);
               }
             }
           }
@@ -4630,7 +4827,7 @@
                 const impact = Math.min(1, Math.abs(relNormal) / 35);
                 audio.playCrash(impact);
                 rumblePad(impact * 0.85, impact * 0.55, 150, 75);
-                p.damage = Math.min(100, p.damage + Math.abs(relNormal) * 0.45);
+                p.damage = Math.min(100, p.damage + Math.abs(relNormal) * 0.45 * upgArmorMult);
               }
             }
           }
@@ -4656,6 +4853,8 @@
       document.getElementById('hud-pos-box').style.display = (isFree || isTT) ? 'none' : 'flex';
       document.getElementById('hud-lap-box').style.display = isFree ? 'none' : 'flex';
       document.getElementById('hud-track-name').textContent = activeTrackData.def.name;
+      const coinsEl = document.getElementById('hud-coins');
+      if (coinsEl) coinsEl.textContent = `${saveData.coins.toLocaleString()} Cr`;
       updateTouchVisibility();
     }
 
@@ -4795,6 +4994,8 @@
       document.getElementById('hud-total-time').textContent = formatTime(game.totalTime);
       document.getElementById('hud-lap-time').textContent = formatTime(game.totalTime - game.lapStartTime);
       document.getElementById('hud-best-lap').textContent = formatTime(game.bestSessionLap);
+      const coinsEl = document.getElementById('hud-coins');
+      if (coinsEl) coinsEl.textContent = `${saveData.coins.toLocaleString()} Cr`;
 
       if (game.mode === 'race' || game.mode === 'online') {
         const standings = getStandings();
@@ -4814,8 +5015,9 @@
         showBanner('ENGINE DAMAGED · ENTER GREEN PIT LANE', false, 0.25);
       }
 
+      const isBoostActive = Boolean(p.nitroActive || (p.boostPadTimer || 0) > 0);
       if (game.raceActive) {
-        if (p.nitroActive) {
+        if (isBoostActive) {
           rumblePad(0.16, 0.34, 80, 75);
         } else if (p.drifting) {
           rumblePad(0.12, 0.24, 80, 85);
@@ -4823,7 +5025,7 @@
       }
 
       drawMinimap();
-      audio.updateDrive(game.raceActive, rpmNorm, eff.throttle, p.drifting ? 1 : 0, p.nitroActive);
+      audio.updateDrive(game.raceActive, rpmNorm, eff.throttle, p.drifting ? 1 : 0, isBoostActive);
     }
 
     // =========================================================================
@@ -4853,6 +5055,7 @@
       menu: document.getElementById('screen-menu'),
       setup: document.getElementById('screen-setup'),
       garage: document.getElementById('screen-garage'),
+      shop: document.getElementById('screen-shop'),
       leaderboard: document.getElementById('screen-leaderboard'),
       friends: document.getElementById('screen-friends'),
       settings: document.getElementById('screen-settings'),
@@ -4890,6 +5093,9 @@
         game.orbitDist = 7.0;
         spawnShowcaseCar(game.garageCarId);
         renderGarage();
+      } else if (name === 'shop') {
+        setShopFeedback('');
+        renderShop();
       } else if (name === 'setup') {
         renderSetup();
         if (game.mode === 'online' && !game.online.room) refreshPublicRooms();
@@ -4926,235 +5132,50 @@
       renderAuthUI();
     }
 
-    const EMAIL_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm8 7.2L4.8 6.6a.6.6 0 0 0-.8.55V7l7.6 5.9a.68.68 0 0 0 .8 0L20 7v-.05a.6.6 0 0 0-.8-.55L12 12.2zM4.6 8.9 12 14.7l7.4-5.8V18H4.6V8.9z"/></svg>';
+    const GOOGLE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
-    const GOOGLE_ICON_SVG = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
-
-    let authFormMode = 'signin'; // 'signin' | 'signup'
-    const MICROSOFT_ICON_SVG = '<svg width="18" height="18" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M12 1h10v10H12z"/><path fill="#00a4ef" d="M1 12h10v10H1z"/><path fill="#ffb900" d="M12 12h10v10H12z"/></svg>';
-    const authFormValues = { email: '', password: '' };
-
-    let showEmailFields = false;
-    let localNameValue = '';
-
-    function makeAuthForm() {
-      const wrap = document.createElement('div');
-      wrap.className = 'auth-form';
-
-      const title = document.createElement('div');
-      title.className = 'auth-form-title';
-      title.textContent = 'Sign In';
-
-      // ---- On-device sign-in (always available, no setup required) ----
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.placeholder = 'Driver name';
-      nameInput.autocomplete = 'nickname';
-      nameInput.maxLength = 16;
-      nameInput.value = localNameValue || saveData.onlineName || '';
-      nameInput.addEventListener('input', () => { localNameValue = nameInput.value; });
-      nameInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          handleLocalSignIn(nameInput.value);
-        }
-      });
-
-      const localBtn = document.createElement('button');
-      localBtn.type = 'button';
-      localBtn.className = 'auth-btn auth-device-btn';
-      localBtn.disabled = authBusy;
-      localBtn.textContent = authBusy ? 'Please wait...' : 'Sign In on This Device';
-      localBtn.onclick = (e) => {
-        e.preventDefault();
-        handleLocalSignIn(nameInput.value);
-      };
-
-      const deviceHint = document.createElement('div');
-      deviceHint.className = 'auth-form-hint';
-      deviceHint.textContent = 'Works instantly, no account or password needed. Progress stays on this device.';
-
-      wrap.append(title, nameInput, localBtn, deviceHint);
-
-      // ---- Google ----
-      const divider = document.createElement('div');
-      divider.className = 'auth-divider';
-      divider.textContent = 'or';
-
-      const googleBtn = document.createElement('button');
-      googleBtn.type = 'button';
-      googleBtn.className = 'auth-btn auth-google-btn';
-      googleBtn.disabled = authBusy;
-      googleBtn.innerHTML = `${GOOGLE_ICON_SVG}<span>Continue with Google</span>`;
-      googleBtn.onclick = (e) => {
-        e.preventDefault();
-        handleOAuthSignIn('google');
-      };
-
-      const microsoftBtn = document.createElement('button');
-      microsoftBtn.type = 'button';
-      microsoftBtn.className = 'auth-btn auth-microsoft-btn';
-      microsoftBtn.disabled = authBusy;
-      microsoftBtn.innerHTML = `${MICROSOFT_ICON_SVG}<span>Continue with Microsoft</span>`;
-      microsoftBtn.onclick = (e) => {
-        e.preventDefault();
-        handleOAuthSignIn('microsoft');
-      };
-
-      wrap.append(divider, googleBtn, microsoftBtn);
-
-      // ---- Email (collapsed by default to keep the form compact) ----
-      if (!showEmailFields) {
-        const emailToggle = document.createElement('button');
-        emailToggle.type = 'button';
-        emailToggle.className = 'btn-sm auth-link-btn';
-        emailToggle.textContent = 'Use email instead';
-        emailToggle.onclick = (e) => {
-          e.preventDefault();
-          showEmailFields = true;
-          authErrorMsg = '';
-          rerenderAuthForms();
-        };
-        wrap.appendChild(emailToggle);
-      } else {
-        const emailDivider = document.createElement('div');
-        emailDivider.className = 'auth-divider';
-        emailDivider.textContent = 'or use email';
-
-        const email = document.createElement('input');
-        email.type = 'email';
-        email.placeholder = 'Email';
-        email.autocomplete = 'email';
-        email.value = authFormValues.email;
-        email.maxLength = 120;
-
-        const pass = document.createElement('input');
-        pass.type = 'password';
-        pass.placeholder = 'Password (min 6 characters)';
-        pass.autocomplete = authFormMode === 'signin' ? 'current-password' : 'new-password';
-        pass.value = authFormValues.password;
-        pass.maxLength = 72;
-
-        const submit = document.createElement('button');
-        submit.className = 'auth-btn';
-        submit.disabled = authBusy;
-        submit.style.justifyContent = 'center';
-        submit.textContent = authBusy ? 'Please wait...' : (authFormMode === 'signin' ? 'Sign In' : 'Create Account');
-
-        const toggle = document.createElement('button');
-        toggle.className = 'btn-sm auth-link-btn';
-        toggle.textContent = authFormMode === 'signin'
-          ? 'No account? Create one'
-          : 'Already have an account? Sign in';
-        toggle.onclick = (e) => {
-          e.preventDefault();
-          authFormMode = authFormMode === 'signin' ? 'signup' : 'signin';
-          authErrorMsg = '';
-          rerenderAuthForms();
-        };
-
-        const doSubmit = () => {
-          authFormValues.email = email.value.trim();
-          authFormValues.password = pass.value;
-          handleEmailSubmit();
-        };
-        submit.onclick = doSubmit;
-        [email, pass].forEach(inp => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSubmit(); }));
-
-        wrap.append(emailDivider, email, pass, submit, toggle);
-      }
-
-      const err = document.createElement('div');
-      err.className = 'auth-form-error';
-      if (authErrorMsg) err.textContent = authErrorMsg;
-      wrap.appendChild(err);
-
-      return wrap;
+    function makeGoogleSignInButton(label = 'Sign in with Google') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'auth-btn auth-google-btn';
+      btn.disabled = authBusy;
+      btn.innerHTML = `${GOOGLE_ICON_SVG}<span>${authBusy ? 'Signing in...' : label}</span>`;
+      btn.onclick = handleGoogleSignIn;
+      return btn;
     }
 
-    function handleLocalSignIn(rawName) {
-      const name = cleanLocalName(rawName) || 'Driver';
+    async function handleGoogleSignIn() {
+      if (authBusy) return;
+      authBusy = true;
       authErrorMsg = '';
-      localNameValue = name;
-      saveData.onlineName = name;
-      const nameField = document.getElementById('online-name');
-      if (nameField) nameField.value = name;
-      const user = signInLocal(name);
-      localAuthUser = user;
-      // subscribeLocalAuth drives handleAuthUser when Firebase has no session.
-      if (firebaseAuthUser) handleAuthUser(firebaseAuthUser);
-      else handleAuthUser(user);
-      rerenderAuthForms();
-    }
-
-    function rerenderAuthForms() {
       renderAuthUI();
-    }
-
-    async function handleOAuthSignIn(provider) {
-      if (authBusy) return;
-      authBusy = true;
-      authErrorMsg = '';
-      rerenderAuthForms();
+      if (game.screen === 'friends') renderFriendsScreen();
+      if (game.screen === 'leaderboard') renderLeaderboard();
       try {
-        if (provider === 'microsoft') {
-          await signInWithMicrosoft();
-        } else {
-          await signInWithGoogle();
-        }
+        await signInWithGoogle();
       } catch (err) {
-        authErrorMsg = err?.message || 'Sign-in failed. Please try again.';
+        authErrorMsg = err?.message || 'Google Sign-In failed. Please try again.';
       } finally {
         authBusy = false;
-        rerenderAuthForms();
+        renderAuthUI();
+        if (game.screen === 'friends') renderFriendsScreen();
+        if (game.screen === 'leaderboard') renderLeaderboard();
       }
     }
 
-    async function handleEmailSubmit() {
-      if (authBusy) return;
-      const email = authFormValues.email;
-      const password = authFormValues.password;
-      if (!email || !password) {
-        authErrorMsg = 'Enter your email and a password first.';
-        rerenderAuthForms();
-        return;
-      }
-      authBusy = true;
-      authErrorMsg = '';
-      rerenderAuthForms();
-      try {
-        if (authFormMode === 'signin') {
-          await signInWithEmail(email, password);
-        } else {
-          await signUpWithEmail(email, password);
-        }
-        authFormValues.password = '';
-      } catch (err) {
-        authErrorMsg = err?.message || 'Sign-in failed. Please try again.';
-      } finally {
-        authBusy = false;
-        rerenderAuthForms();
-      }
-    }
-
-    async function handleSignOut() {
+    async function handleGoogleSignOut() {
       if (authBusy) return;
       authBusy = true;
       authErrorMsg = '';
       renderAuthUI();
       try {
-        if (firebaseAuthUser) {
-          await signOutGoogle();
-        } else {
-          signOutLocal();
-          localAuthUser = null;
-          await handleAuthUser(null);
-        }
+        await signOutGoogle();
       } catch (err) {
         authErrorMsg = err?.message || 'Sign-out failed.';
       } finally {
         authBusy = false;
         renderAuthUI();
+        if (game.screen === 'friends') renderFriendsScreen();
       }
     }
 
@@ -5186,20 +5207,20 @@
           label.style.fontWeight = '700';
           label.textContent = currentAuthUser.displayName || currentAuthUser.email || 'Driver';
           chip.appendChild(label);
-          if (currentAuthUser.isLocal) {
-            const tag = document.createElement('span');
-            tag.className = 'auth-device-tag';
-            tag.textContent = 'DEVICE';
-            chip.appendChild(tag);
-          }
           const outBtn = document.createElement('button');
           outBtn.className = 'btn-sm';
           outBtn.disabled = authBusy;
           outBtn.textContent = authBusy ? '...' : 'Sign Out';
-          outBtn.onclick = handleSignOut;
+          outBtn.onclick = handleGoogleSignOut;
           menuSlot.append(chip, outBtn);
         } else {
-          menuSlot.appendChild(makeAuthForm());
+          menuSlot.appendChild(makeGoogleSignInButton('Sign in with Google'));
+          if (authErrorMsg) {
+            const errEl = document.createElement('span');
+            errEl.className = 'auth-form-error';
+            errEl.textContent = authErrorMsg;
+            menuSlot.appendChild(errEl);
+          }
         }
       }
 
@@ -5212,28 +5233,19 @@
           left.className = 'auth-user-chip';
           left.appendChild(createAvatarEl(currentAuthUser));
           const txt = document.createElement('span');
-          txt.textContent = `Signed in as ${currentAuthUser.displayName || currentAuthUser.email}${currentAuthUser.isLocal ? ' (this device)' : ''}`;
+          txt.textContent = `Signed in as ${currentAuthUser.displayName || currentAuthUser.email}`;
           left.appendChild(txt);
           const right = document.createElement('span');
           right.style.color = 'var(--emerald)';
           right.style.fontWeight = '700';
-          right.textContent = 'Account Synced';
+          right.textContent = 'Google Synced';
           onlineBanner.append(left, right);
         } else {
           const msg = document.createElement('span');
-          msg.textContent = 'Optional: sign in with Google to use your profile & save global records';
-          const btn = document.createElement('button');
-          btn.className = 'btn-sm';
-          btn.disabled = authBusy;
-          btn.textContent = 'Sign In';
-          btn.style.display = 'inline-flex';
-          btn.style.alignItems = 'center';
-          btn.style.gap = '6px';
-          btn.onclick = () => {
-            authFormMode = 'signin';
-            authErrorMsg = '';
-            showScreen('settings');
-          };
+          msg.textContent = 'Sign in with Google to use your profile, unlock Friends & save global records';
+          const btn = makeGoogleSignInButton('Sign in with Google');
+          btn.style.padding = '6px 12px';
+          btn.style.fontSize = '0.8rem';
           onlineBanner.append(msg, btn);
         }
       }
@@ -5254,11 +5266,11 @@
           const meta = document.createElement('div');
           const n = document.createElement('div');
           n.style.fontWeight = '700';
-          n.textContent = currentAuthUser.displayName || 'Driver Account';
+          n.textContent = currentAuthUser.displayName || 'Google Driver';
           const e = document.createElement('div');
           e.style.fontSize = '0.78rem';
           e.style.color = 'var(--text-muted)';
-          e.textContent = currentAuthUser.isLocal ? 'On-device profile \u00b7 progress saved locally' : (currentAuthUser.email || 'Cloud Sync Active');
+          e.textContent = currentAuthUser.email || 'Google Cloud Sync Active';
           meta.append(n, e);
           info.appendChild(meta);
           const actions = document.createElement('div');
@@ -5268,12 +5280,24 @@
           outBtn.className = 'btn-back';
           outBtn.disabled = authBusy;
           outBtn.textContent = 'Sign Out';
-          outBtn.onclick = handleSignOut;
+          outBtn.onclick = handleGoogleSignOut;
           actions.appendChild(outBtn);
           row.append(info, actions);
           setAuthBox.appendChild(row);
         } else {
-          setAuthBox.appendChild(makeAuthForm());
+          const wrap = document.createElement('div');
+          wrap.style.display = 'flex';
+          wrap.style.flexDirection = 'column';
+          wrap.style.alignItems = 'flex-start';
+          wrap.style.gap = '8px';
+          wrap.appendChild(makeGoogleSignInButton('Continue with Google'));
+          if (authErrorMsg) {
+            const errEl = document.createElement('div');
+            errEl.className = 'auth-form-error';
+            errEl.textContent = authErrorMsg;
+            wrap.appendChild(errEl);
+          }
+          setAuthBox.appendChild(wrap);
         }
       }
     }
@@ -5715,7 +5739,8 @@
 
       const paintWrap = document.getElementById('garage-paints');
       paintWrap.innerHTML = '';
-      PAINT_COLORS.forEach(p => {
+      const ownedShopPaints = SHOP_FINISHES.filter(f => (saveData.unlockedItems || []).includes(f.id));
+      [...PAINT_COLORS, ...ownedShopPaints].forEach(p => {
         const sw = document.createElement('button');
         sw.className = `swatch-btn${custom.color === p.hex ? ' active' : ''}`;
         sw.style.background = p.hex;
@@ -5758,6 +5783,205 @@
         };
         spWrap.appendChild(sb);
       });
+    }
+
+    let activeShopTab = 'upgrades';
+
+    function setShopFeedback(msg, isError = false) {
+      const el = document.getElementById('shop-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.toggle('error', isError);
+    }
+
+    function renderShop() {
+      const coinsEl = document.getElementById('shop-coins');
+      if (coinsEl) coinsEl.textContent = saveData.coins.toLocaleString();
+
+      document.querySelectorAll('#shop-tabs button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === activeShopTab);
+        btn.onclick = () => {
+          activeShopTab = btn.dataset.tab;
+          setShopFeedback('');
+          renderShop();
+        };
+      });
+
+      const grid = document.getElementById('shop-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      if (activeShopTab === 'upgrades') {
+        if (!saveData.upgrades) saveData.upgrades = { engine: 0, grip: 0, nitro: 0, armor: 0 };
+        SHOP_UPGRADES.forEach(item => {
+          const lvl = saveData.upgrades[item.id] || 0;
+          const isMax = lvl >= item.costs.length;
+          const cost = isMax ? 0 : item.costs[lvl];
+          const canAfford = !isMax && saveData.coins >= cost;
+
+          const card = document.createElement('div');
+          card.className = `shop-card${isMax ? ' owned' : ''}`;
+          card.innerHTML = `
+            <div class="shop-card-head">
+              <div>
+                <div class="shop-card-title">${item.name}</div>
+                <div style="font-size:0.74rem; color:var(--cyan); font-weight:700; margin-top:2px;">Level ${lvl} / ${item.costs.length} · ${item.effectLabel(lvl)}</div>
+              </div>
+            </div>
+            <div class="shop-card-sub">${item.subtitle}</div>
+            <div class="shop-lvl-pips">
+              ${item.costs.map((_, idx) => `<div class="shop-pip${idx < lvl ? ' filled' : ''}"></div>`).join('')}
+            </div>
+          `;
+          const foot = document.createElement('div');
+          foot.className = 'shop-card-foot';
+          const priceSpan = document.createElement('span');
+          priceSpan.className = 'shop-price';
+          priceSpan.textContent = isMax ? 'MAXED' : `${cost.toLocaleString()} Cr`;
+          const btn = document.createElement('button');
+          btn.className = `shop-buy-btn${canAfford ? ' btn-primary' : ''}`;
+          btn.disabled = isMax || !canAfford;
+          btn.textContent = isMax ? 'Max Level' : canAfford ? `Upgrade Lv ${lvl + 1}` : 'Need Coins';
+          btn.onclick = () => {
+            if (isMax || saveData.coins < cost) return;
+            saveData.coins -= cost;
+            saveData.upgrades[item.id] = lvl + 1;
+            persistSave();
+            audio.playCoinPickup();
+            setShopFeedback(`Upgraded ${item.name} to Level ${lvl + 1}!`);
+            renderShop();
+          };
+          foot.append(priceSpan, btn);
+          card.appendChild(foot);
+          grid.appendChild(card);
+        });
+      } else if (activeShopTab === 'cars') {
+        const dealershipCars = [...CARS].sort((a, b) => {
+          const oa = isCarUnlocked(a) ? 1 : 0;
+          const ob = isCarUnlocked(b) ? 1 : 0;
+          return oa - ob || a.cost - b.cost;
+        });
+        dealershipCars.forEach(car => {
+          const unlocked = isCarUnlocked(car);
+          const equipped = saveData.selectedCar === car.id;
+          const canAfford = car.unlockType === 'coins' && saveData.coins >= car.cost;
+
+          const card = document.createElement('div');
+          card.className = `shop-card${unlocked ? ' owned' : ''}`;
+          card.innerHTML = `
+            <div class="shop-card-head">
+              <div>
+                <div class="shop-card-title">${car.name}</div>
+                <div class="shop-card-sub">${car.subtitle}</div>
+              </div>
+              ${renderPIBadge(car)}
+            </div>
+            <div class="stat-rows">
+              <div class="stat-row">
+                <div class="stat-row-top"><span>Top Speed</span><span class="tabular">${car.stats.speed}</span></div>
+                <div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, car.stats.speed)}%;"></div></div>
+              </div>
+              <div class="stat-row">
+                <div class="stat-row-top"><span>Handling</span><span class="tabular">${car.stats.handling}</span></div>
+                <div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, car.stats.handling)}%;"></div></div>
+              </div>
+            </div>
+          `;
+          const foot = document.createElement('div');
+          foot.className = 'shop-card-foot';
+          const priceSpan = document.createElement('span');
+          priceSpan.className = 'shop-price';
+          priceSpan.textContent = unlocked ? (equipped ? 'EQUIPPED' : 'OWNED') : car.unlockType === 'wins' ? `${car.winsReq} Wins` : `${car.cost.toLocaleString()} Cr`;
+          const btn = document.createElement('button');
+          btn.className = `shop-buy-btn${(!unlocked && canAfford) || (unlocked && !equipped) ? ' btn-primary' : ''}`;
+
+          if (unlocked) {
+            btn.disabled = equipped;
+            btn.textContent = equipped ? 'Equipped' : 'Equip Car';
+            btn.onclick = () => {
+              saveData.selectedCar = car.id;
+              persistSave();
+              audio.playBeep(660, 0.12);
+              setShopFeedback(`Equipped ${car.name}!`);
+              renderShop();
+            };
+          } else if (car.unlockType === 'wins') {
+            btn.disabled = true;
+            btn.textContent = `${saveData.wins}/${car.winsReq} Wins`;
+          } else {
+            btn.disabled = !canAfford;
+            btn.textContent = canAfford ? 'Buy & Equip' : 'Need Coins';
+            btn.onclick = () => {
+              if (saveData.coins < car.cost) return;
+              saveData.coins -= car.cost;
+              if (!saveData.unlockedCars.includes(car.id)) saveData.unlockedCars.push(car.id);
+              saveData.selectedCar = car.id;
+              persistSave();
+              audio.playPitRepair();
+              setShopFeedback(`Purchased and equipped ${car.name}!`);
+              renderShop();
+            };
+          }
+          foot.append(priceSpan, btn);
+          card.appendChild(foot);
+          grid.appendChild(card);
+        });
+      } else {
+        if (!Array.isArray(saveData.unlockedItems)) saveData.unlockedItems = [];
+        const selCar = CARS.find(c => c.id === saveData.selectedCar) || CARS[0];
+        const selCustom = saveData.custom[selCar.id] || { color: selCar.defaultColor, wheels: '5spoke', spoiler: 'street' };
+        SHOP_FINISHES.forEach(fin => {
+          const owned = saveData.unlockedItems.includes(fin.id);
+          const applied = selCustom.color === fin.hex;
+          const canAfford = saveData.coins >= fin.cost;
+
+          const card = document.createElement('div');
+          card.className = `shop-card${owned ? ' owned' : ''}`;
+          card.innerHTML = `
+            <div class="shop-card-head">
+              <div>
+                <div class="shop-card-title">${fin.name}</div>
+                <div class="shop-card-sub">${fin.desc}</div>
+              </div>
+              <div class="shop-finish-swatch" style="background:${fin.hex};"></div>
+            </div>
+          `;
+          const foot = document.createElement('div');
+          foot.className = 'shop-card-foot';
+          const priceSpan = document.createElement('span');
+          priceSpan.className = 'shop-price';
+          priceSpan.textContent = owned ? (applied ? 'ON CAR' : 'OWNED') : `${fin.cost.toLocaleString()} Cr`;
+          const btn = document.createElement('button');
+          btn.className = `shop-buy-btn${(!owned && canAfford) || (owned && !applied) ? ' btn-primary' : ''}`;
+          if (owned) {
+            btn.disabled = applied;
+            btn.textContent = applied ? 'Applied' : `Apply to ${selCar.name.split(' ')[0]}`;
+            btn.onclick = () => {
+              saveData.custom[selCar.id].color = fin.hex;
+              persistSave();
+              audio.playBeep(660, 0.12);
+              setShopFeedback(`Applied ${fin.name} to ${selCar.name}!`);
+              renderShop();
+            };
+          } else {
+            btn.disabled = !canAfford;
+            btn.textContent = canAfford ? 'Buy & Apply' : 'Need Coins';
+            btn.onclick = () => {
+              if (saveData.coins < fin.cost) return;
+              saveData.coins -= fin.cost;
+              saveData.unlockedItems.push(fin.id);
+              saveData.custom[selCar.id].color = fin.hex;
+              persistSave();
+              audio.playCoinPickup();
+              setShopFeedback(`Unlocked & applied ${fin.name}!`);
+              renderShop();
+            };
+          }
+          foot.append(priceSpan, btn);
+          card.appendChild(foot);
+          grid.appendChild(card);
+        });
+      }
     }
 
     let activeLeaderboardTrack = 'city';
@@ -5849,7 +6073,7 @@
             <th>Mode</th>
           </tr>
         `;
-        if (!currentAuthUser || isLocalSession()) {
+        if (!currentAuthUser) {
           tbody.innerHTML = '';
           const tr = document.createElement('tr');
           const td = document.createElement('td');
@@ -5864,14 +6088,7 @@
           wrap.style.gap = '12px';
           const msg = document.createElement('span');
           msg.textContent = 'Sign in with Google to view global driver lap records and submit your best laps.';
-          const btn = document.createElement('button');
-          btn.className = 'auth-btn';
-          btn.textContent = 'Sign In';
-          btn.onclick = () => {
-            authFormMode = 'signin';
-            authErrorMsg = '';
-            showScreen('settings');
-          };
+          const btn = makeGoogleSignInButton('Sign in with Google');
           wrap.append(msg, btn);
           td.appendChild(wrap);
           tr.appendChild(td);
@@ -6054,7 +6271,7 @@
     }
 
     function syncDriverPresence(explicitStatus = null) {
-      if (!currentAuthUser || isLocalSession()) return;
+      if (!currentAuthUser || !currentAuthUser.emailVerified) return;
       const room = game.online.room;
       const roomCode = room ? room.code : '';
       const status = explicitStatus || (roomCode ? ((game.screen === 'race' || game.screen === 'pause') ? 'racing' : 'lobby') : 'online');
@@ -6121,7 +6338,7 @@
     }
 
     async function refreshSocialState() {
-      if (!currentAuthUser || isLocalSession()) {
+      if (!currentAuthUser || !currentAuthUser.emailVerified) {
         socialState.friends = [];
         socialState.incomingRequests = [];
         socialState.outgoingRequests = [];
@@ -6274,17 +6491,18 @@
       const signSlot = document.getElementById('friends-signin-slot');
       if (!gate || !grid) return;
 
-      if (!currentAuthUser || currentAuthUser.isLocal) {
+      if (!currentAuthUser) {
         gate.style.display = 'flex';
         grid.style.display = 'none';
         signSlot.innerHTML = '';
-        if (currentAuthUser && currentAuthUser.isLocal) {
-          const note = document.createElement('div');
-          note.style.cssText = 'font-size:0.82rem; color:var(--text-muted); line-height:1.5; margin-bottom:4px;';
-          note.textContent = `You're signed in on this device as ${currentAuthUser.displayName}. Friends, crew and race invites need a Google account so other drivers can find you.`;
-          signSlot.appendChild(note);
+        signSlot.appendChild(makeGoogleSignInButton('Continue with Google'));
+        if (authErrorMsg) {
+          const errEl = document.createElement('div');
+          errEl.className = 'auth-form-error';
+          errEl.style.flexBasis = '100%';
+          errEl.textContent = authErrorMsg;
+          signSlot.appendChild(errEl);
         }
-        signSlot.appendChild(makeAuthForm());
         return;
       }
 
@@ -6608,6 +6826,7 @@
     // Event bindings for Menus & Controls
     document.getElementById('btn-nav-play').onclick = () => { audio.init(); showScreen('setup'); };
     document.getElementById('btn-nav-garage').onclick = () => { audio.init(); showScreen('garage'); };
+    document.getElementById('btn-nav-shop').onclick = () => { audio.init(); showScreen('shop'); };
     document.getElementById('btn-nav-leaderboard').onclick = () => { audio.init(); showScreen('leaderboard'); };
     document.getElementById('btn-nav-friends').onclick = () => { audio.init(); showScreen('friends'); };
     document.getElementById('btn-nav-settings').onclick = () => { prevSettingsReturn = 'menu'; showScreen('settings'); };
@@ -6617,6 +6836,7 @@
       showScreen('menu');
     };
     document.getElementById('btn-garage-back').onclick = () => showScreen('menu');
+    document.getElementById('btn-shop-back').onclick = () => showScreen('menu');
     document.getElementById('btn-lb-back').onclick = () => showScreen('menu');
     document.getElementById('btn-friends-back').onclick = () => showScreen('menu');
     document.getElementById('btn-settings-back').onclick = () => showScreen(prevSettingsReturn);
@@ -6849,7 +7069,7 @@
       const url = realRenderer.canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = url;
-      a.download = `apex-rush-photo-${Date.now()}.png`;
+      a.download = `rush-racing-photo-${Date.now()}.png`;
       a.click();
     };
     document.getElementById('btn-photo-exit').onclick = () => showScreen('race');
@@ -6892,6 +7112,8 @@
       p.speed = 0;
       p.drifting = false;
       p.nitroActive = false;
+      p.boostPadTimer = 0;
+      p.boostPadCooldown = 0;
       p.heading = Math.atan2(samp.tangent.x, samp.tangent.z);
       realRenderer.smoothCamYaw = p.heading;
     }
@@ -7055,6 +7277,7 @@
       const backMap = {
         setup: 'btn-setup-back',
         garage: 'btn-garage-back',
+        shop: 'btn-shop-back',
         leaderboard: 'btn-lb-back',
         friends: 'btn-friends-back',
         settings: 'btn-settings-back',
@@ -7313,6 +7536,25 @@
 
         if (game.raceActive) {
           game.totalTime += dt;
+          if (activeTrackData?.boostPads) {
+            for (let i = 0; i < activeTrackData.boostPads.length; i++) {
+              if (activeTrackData.boostPads[i].activeFlash > 0) {
+                activeTrackData.boostPads[i].activeFlash = Math.max(0, activeTrackData.boostPads[i].activeFlash - dt);
+              }
+            }
+          }
+          if (activeTrackData?.coinPickups) {
+            for (let i = 0; i < activeTrackData.coinPickups.length; i++) {
+              const coin = activeTrackData.coinPickups[i];
+              if (coin.collected) {
+                coin.respawnTimer -= dt;
+                if (coin.respawnTimer <= 0) {
+                  coin.collected = false;
+                  coin.respawnTimer = 0;
+                }
+              }
+            }
+          }
           for (let i = 0; i < game.cars.length; i++) {
             stepCarPhysics(game.cars[i], dt);
           }
@@ -7392,14 +7634,14 @@
       requestAnimationFrame(tick);
     }
 
-    // Finish a Google or Microsoft sign-in that came back from a full-page redirect.
+    // Finish a Google sign-in if returning from a standalone redirect fallback.
     completeGoogleRedirect().catch((err) => {
-      authErrorMsg = err?.message || 'Sign-in could not complete.';
+      authErrorMsg = err?.message || 'Google Sign-In could not complete.';
       renderAuthUI();
     });
 
-    // Applies a signed-in driver (Firebase account or on-device profile).
-    async function handleAuthUser(user) {
+    // Subscribe to Google Sign-In state & Cloud Save
+    subscribeAuth(async (user) => {
       if (socialState.unsub) {
         socialState.unsub();
         socialState.unsub = null;
@@ -7411,65 +7653,67 @@
           const nameInput = document.getElementById('online-name');
           if (nameInput) nameInput.value = saveData.onlineName;
         }
-        if (user.isLocal) {
-          // On-device profile: progress lives in local storage only, so no
-          // cloud save, presence or crew calls are made.
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
-          } catch {
-            // Ignore quota errors cleanly
-          }
-        } else {
-          syncDriverPresence(game.online.room ? 'lobby' : 'online');
-          try {
-            const cloud = await loadUserCloudSave(user.uid);
-            if (cloud) {
-              saveData.coins = Math.max(saveData.coins, Number(cloud.coins) || 0);
-              saveData.xp = Math.max(saveData.xp, Number(cloud.xp) || 0);
-              saveData.wins = Math.max(saveData.wins, Number(cloud.wins) || 0);
-              if (Array.isArray(cloud.unlockedCars)) {
-                const merged = new Set([...saveData.unlockedCars, ...cloud.unlockedCars]);
-                saveData.unlockedCars = Array.from(merged);
-              }
-              if (cloud.custom && typeof cloud.custom === 'object') {
-                saveData.custom = { ...saveData.custom, ...cloud.custom };
-              }
-              if (cloud.selectedCar && CARS.some(c => c.id === cloud.selectedCar)) {
-                saveData.selectedCar = cloud.selectedCar;
-              }
-              if (cloud.selectedTrack && TRACKS.some(t => t.id === cloud.selectedTrack)) {
-                saveData.selectedTrack = cloud.selectedTrack;
-              }
-              if (cloud.onlineName) {
-                saveData.onlineName = cloud.onlineName;
-                const nameInput = document.getElementById('online-name');
-                if (nameInput) nameInput.value = saveData.onlineName;
-              }
-              syncWinUnlocks();
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
-            } else {
-              await saveUserCloudSave(user, saveData);
+        syncDriverPresence(game.online.room ? 'lobby' : 'online');
+        try {
+          const cloud = await loadUserCloudSave(user.uid);
+          if (cloud) {
+            saveData.coins = Math.max(saveData.coins, Number(cloud.coins) || 0);
+            saveData.xp = Math.max(saveData.xp, Number(cloud.xp) || 0);
+            saveData.wins = Math.max(saveData.wins, Number(cloud.wins) || 0);
+            if (Array.isArray(cloud.unlockedCars)) {
+              const merged = new Set([...saveData.unlockedCars, ...cloud.unlockedCars]);
+              saveData.unlockedCars = Array.from(merged);
             }
-          } catch (err) {
-            console.warn('Cloud save load/sync warning:', err);
+            if (Array.isArray(cloud.unlockedItems)) {
+              const mergedItems = new Set([...(saveData.unlockedItems || []), ...cloud.unlockedItems]);
+              saveData.unlockedItems = Array.from(mergedItems);
+            }
+            if (cloud.upgrades && typeof cloud.upgrades === 'object') {
+              saveData.upgrades = {
+                engine: Math.max(saveData.upgrades?.engine || 0, Number(cloud.upgrades.engine) || 0),
+                grip: Math.max(saveData.upgrades?.grip || 0, Number(cloud.upgrades.grip) || 0),
+                nitro: Math.max(saveData.upgrades?.nitro || 0, Number(cloud.upgrades.nitro) || 0),
+                armor: Math.max(saveData.upgrades?.armor || 0, Number(cloud.upgrades.armor) || 0)
+              };
+            }
+            if (cloud.custom && typeof cloud.custom === 'object') {
+              saveData.custom = { ...saveData.custom, ...cloud.custom };
+            }
+            if (cloud.selectedCar && CARS.some(c => c.id === cloud.selectedCar)) {
+              saveData.selectedCar = cloud.selectedCar;
+            }
+            if (cloud.selectedTrack && TRACKS.some(t => t.id === cloud.selectedTrack)) {
+              saveData.selectedTrack = cloud.selectedTrack;
+            }
+            if (cloud.onlineName) {
+              saveData.onlineName = cloud.onlineName;
+              const nameInput = document.getElementById('online-name');
+              if (nameInput) nameInput.value = saveData.onlineName;
+            }
+            syncWinUnlocks();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+          } else {
+            await saveUserCloudSave(user, saveData);
           }
-          if (user) {
-            const roomCode = game.online.room ? game.online.room.code : '';
-            await upsertPublicDriver(user, {
-              driverName: getMyDriverName(),
-              selectedCar: saveData.selectedCar,
-              activeRoomCode: roomCode,
-              activeTrack: saveData.selectedTrack,
-              status: roomCode ? ((game.screen === 'race' || game.screen === 'pause') ? 'racing' : 'lobby') : 'online'
-            }).catch((err) => console.warn('Presence sync warning:', err));
-          }
-          socialState.unsub = subscribeIncomingSocial(user.uid, () => {
-            refreshSocialState();
-          });
-          await refreshSocialState();
-          if (game.online.room) {
-            game.online.room.updateProfile(onlineProfile());
-          }
+        } catch (err) {
+          console.warn('Cloud save load/sync warning:', err);
+        }
+        if (user.emailVerified) {
+          const roomCode = game.online.room ? game.online.room.code : '';
+          await upsertPublicDriver(user, {
+            driverName: getMyDriverName(),
+            selectedCar: saveData.selectedCar,
+            activeRoomCode: roomCode,
+            activeTrack: saveData.selectedTrack,
+            status: roomCode ? ((game.screen === 'race' || game.screen === 'pause') ? 'racing' : 'lobby') : 'online'
+          }).catch((err) => console.warn('Presence sync warning:', err));
+        }
+        socialState.unsub = subscribeIncomingSocial(user.uid, () => {
+          refreshSocialState();
+        });
+        await refreshSocialState();
+        if (game.online.room) {
+          game.online.room.updateProfile(onlineProfile());
         }
       } else {
         await refreshSocialState();
@@ -7490,19 +7734,6 @@
       } else if (game.screen === 'settings') {
         renderSettings();
       }
-    }
-
-    // Subscribe to Sign-In state & Cloud Save
-    subscribeAuth(async (user) => {
-      firebaseAuthUser = user;
-      // An on-device profile takes over whenever no Firebase account is active.
-      await handleAuthUser(user || localAuthUser);
-    });
-
-    subscribeLocalAuth(async (user) => {
-      localAuthUser = user;
-      // Only drive the UI when Firebase isn't already providing a driver.
-      if (!firebaseAuthUser) await handleAuthUser(user);
     });
 
     // Boot directly into Main Menu with real-life studio showcase

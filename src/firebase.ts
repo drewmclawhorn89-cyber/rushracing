@@ -1,12 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import {
-  createUserWithEmailAndPassword,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
-  OAuthProvider,
   onAuthStateChanged,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -104,11 +101,20 @@ export type CarCustomization = {
   spoiler: string;
 };
 
+export type RacingUpgrades = {
+  engine: number;
+  grip: number;
+  nitro: number;
+  armor: number;
+};
+
 export type RacingCloudSave = {
   coins: number;
   xp: number;
   wins: number;
   unlockedCars: string[];
+  unlockedItems: string[];
+  upgrades: RacingUpgrades;
   custom: Record<string, CarCustomization>;
   selectedCar: string;
   selectedTrack: 'city' | 'desert' | 'mountain' | 'coast';
@@ -127,58 +133,9 @@ export type GlobalTrackRecord = {
 const VALID_TRACKS = new Set(['city', 'desert', 'mountain', 'coast']);
 const VALID_MODES = new Set(['Race', 'Time Trial', 'Online']);
 
-export async function signInWithEmail(email: string, password: string): Promise<User> {
-  try {
-    const result = await signInWithEmailAndPassword(auth, email, password);
-    return result.user;
-  } catch (error) {
-    throw humanizeAuthError(error, 'Email');
-  }
-}
-
-export async function signUpWithEmail(email: string, password: string): Promise<User> {
-  try {
-    const result = await createUserWithEmailAndPassword(auth, email, password);
-    return result.user;
-  } catch (error) {
-    throw humanizeAuthError(error, 'Email');
-  }
-}
-
-// ---------------------------------------------------------------------------
-// OAUTH SIGN-IN (GOOGLE + MICROSOFT)
-// ---------------------------------------------------------------------------
-
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-const microsoftProvider = new OAuthProvider('microsoft.com');
-microsoftProvider.setCustomParameters({
-  // 'common' lets both personal Microsoft accounts and work/school accounts in.
-  tenant: 'common',
-  prompt: 'select_account'
-});
-microsoftProvider.addScope('openid');
-microsoftProvider.addScope('profile');
-microsoftProvider.addScope('email');
-microsoftProvider.addScope('User.Read');
-
-/** Thrown when the identity provider has not been set up in Firebase yet. */
-export class ProviderNotConfiguredError extends Error {
-  readonly providerLabel: string;
-  readonly needsProviderSetup = true;
-
-  constructor(providerLabel: string) {
-    super(
-      `${providerLabel} sign-in isn't switched on for this app yet. ` +
-        `An administrator needs to enable the ${providerLabel} provider in Firebase Console → Authentication → Sign-in method.`
-    );
-    this.name = 'ProviderNotConfiguredError';
-    this.providerLabel = providerLabel;
-  }
-}
-
-/** True when the game is running inside an embedded preview frame. */
 function isEmbeddedFrame(): boolean {
   try {
     return window.self !== window.top;
@@ -187,136 +144,68 @@ function isEmbeddedFrame(): boolean {
   }
 }
 
-/** Detects Firebase's "provider isn't configured" failure across SDK versions. */
-function isProviderMissing(error: unknown): boolean {
-  const code = (error as { code?: string })?.code || '';
-  const message = String((error as { message?: string })?.message || '');
-  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
-    return true;
-  }
-  return /identity provider configuration is not found|provider is not enabled/i.test(message);
-}
-
 /**
- * Shared popup-then-redirect OAuth flow.
- * Uses a popup where possible and falls back to a full-page redirect when
- * popups are unavailable (embedded frames, strict popup blockers).
- * Resolves with `null` when the flow continues as a redirect, or when the
- * player simply closed the popup without picking an account.
+ * Opens Google Sign-In via popup (required in embedded frames where redirect
+ * handlers cannot run or persist cross-origin state). Falls back to redirect
+ * only in standalone tabs when popups are blocked.
  */
-async function runOAuthSignIn(
-  provider: OAuthProvider | GoogleAuthProvider,
-  providerLabel: string
-): Promise<User | null> {
-  // Popups are blocked inside embedded preview frames, so go straight to the
-  // redirect flow there instead of flashing an error first.
-  if (isEmbeddedFrame()) {
-    try {
-      await signInWithRedirect(auth, provider);
-      return null;
-    } catch (error) {
-      if (isProviderMissing(error)) throw new ProviderNotConfiguredError(providerLabel);
-      throw humanizeAuthError(error, providerLabel);
-    }
-  }
-
+export async function signInWithGoogle(): Promise<User | null> {
   try {
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(auth, googleProvider);
     return result.user;
   } catch (error) {
     const code = (error as { code?: string })?.code || '';
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       return null;
     }
-    if (isProviderMissing(error)) {
-      throw new ProviderNotConfiguredError(providerLabel);
-    }
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      code === 'auth/web-storage-unsupported'
-    ) {
+    if (code === 'auth/popup-blocked' && !isEmbeddedFrame()) {
       try {
-        await signInWithRedirect(auth, provider);
+        await signInWithRedirect(auth, googleProvider);
         return null;
       } catch (redirectError) {
-        if (isProviderMissing(redirectError)) throw new ProviderNotConfiguredError(providerLabel);
-        throw humanizeAuthError(redirectError, providerLabel);
+        throw humanizeAuthError(redirectError);
       }
     }
-    throw humanizeAuthError(error, providerLabel);
+    throw humanizeAuthError(error);
   }
 }
 
-/** Opens the Google account chooser and signs the player in. */
-export async function signInWithGoogle(): Promise<User | null> {
-  return runOAuthSignIn(googleProvider, 'Google');
-}
-
-/** Opens the Microsoft account chooser and signs the player in. */
-export async function signInWithMicrosoft(): Promise<User | null> {
-  return runOAuthSignIn(microsoftProvider, 'Microsoft');
-}
-
-/**
- * Completes an OAuth sign-in that was handed off to a full-page redirect.
- * Covers every provider. Safe to call on every page load; resolves to null
- * when there is nothing to finish.
- */
 export async function completeGoogleRedirect(): Promise<User | null> {
   try {
     const result = await getRedirectResult(auth);
     return result?.user ?? null;
   } catch (error) {
-    if (isProviderMissing(error)) return null;
-    throw humanizeAuthError(error, 'Account');
+    throw humanizeAuthError(error);
   }
 }
 
-function humanizeAuthError(error: unknown, providerLabel = 'Google'): Error {
+function humanizeAuthError(error: unknown): Error {
   const code = (error as { code?: string })?.code || '';
-  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-    return new Error('Incorrect email or password. Try again, or create a new account.');
-  }
-  if (code === 'auth/email-already-in-use') {
-    return new Error('An account with this email already exists. Sign in instead.');
-  }
-  if (code === 'auth/weak-password') {
-    return new Error('That password is too weak. Use at least 6 characters.');
-  }
-  if (code === 'auth/invalid-email') {
-    return new Error('That email address does not look right.');
+  if (code === 'auth/popup-blocked') {
+    return new Error('Sign-in popup was blocked. Please allow popups for this site and click Sign in with Google again.');
   }
   if (code === 'auth/too-many-requests') {
-    return new Error('Too many attempts. Wait a moment and try again.');
+    return new Error('Too many sign-in attempts. Wait a moment and try again.');
   }
   if (code === 'auth/network-request-failed') {
-    return new Error('Could not reach the sign-in service. Check your connection and try again.');
+    return new Error('Could not reach Google Sign-In. Check your connection and try again.');
   }
   if (code === 'auth/unauthorized-domain') {
     const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
     return new Error(
-      `${providerLabel} sign-in isn't authorized for ${host} yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`
+      `Google Sign-In isn't authorized for ${host} yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`
     );
   }
-  if (code === 'auth/operation-not-allowed') {
+  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
     return new Error(
-      `${providerLabel} sign-in is not enabled for this project yet. Enable the ${providerLabel} provider in Firebase Console → Authentication → Sign-in method.`
+      'Google Sign-In is not enabled for this project yet. Enable Google in Firebase Console → Authentication → Sign-in method.'
     );
-  }
-  if (code === 'auth/account-exists-with-different-credential') {
-    return new Error(
-      'An account already exists with this email using a different sign-in method. Sign in with that method instead.'
-    );
-  }
-  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-    return new Error(`${providerLabel} sign-in was cancelled.`);
   }
   if (code === 'auth/internal-error') {
-    return new Error(`${providerLabel} sign-in could not complete. Check that this domain is authorized in Firebase and try again.`);
+    return new Error('Google Sign-In could not complete. Make sure popups and third-party cookies are allowed, then try again.');
   }
   const message = (error as { message?: string })?.message || '';
-  return new Error(message || 'Sign-in failed. Please try again.');
+  return new Error(message || 'Google Sign-In failed. Please try again.');
 }
 
 export async function signOutGoogle(): Promise<void> {
@@ -329,12 +218,25 @@ export function subscribeAuth(callback: (user: User | null) => void): () => void
 
 function sanitizeRacingSave(raw: Partial<RacingCloudSave>, fallbackName: string): RacingCloudSave {
   const unlockedCars = Array.isArray(raw.unlockedCars) && raw.unlockedCars.length > 0
-    ? raw.unlockedCars.slice(0, 12).map((s) => String(s).slice(0, 24)).filter(Boolean)
+    ? raw.unlockedCars.slice(0, 24).map((s) => String(s).slice(0, 24)).filter(Boolean)
     : ['bmw'];
+
+  const unlockedItems = Array.isArray(raw.unlockedItems)
+    ? raw.unlockedItems.slice(0, 16).map((s) => String(s).slice(0, 24)).filter(Boolean)
+    : [];
+
+  const clampLvl = (v: unknown) => Math.max(0, Math.min(3, Math.round(Number(v) || 0)));
+  const rawUpg = (raw.upgrades && typeof raw.upgrades === 'object') ? raw.upgrades : ({} as Partial<RacingUpgrades>);
+  const upgrades: RacingUpgrades = {
+    engine: clampLvl(rawUpg.engine),
+    grip: clampLvl(rawUpg.grip),
+    nitro: clampLvl(rawUpg.nitro),
+    armor: clampLvl(rawUpg.armor)
+  };
 
   const custom: Record<string, CarCustomization> = {};
   if (raw.custom && typeof raw.custom === 'object') {
-    Object.entries(raw.custom).slice(0, 12).forEach(([carId, cfg]) => {
+    Object.entries(raw.custom).slice(0, 24).forEach(([carId, cfg]) => {
       if (!cfg || typeof cfg !== 'object') return;
       custom[String(carId).slice(0, 24)] = {
         color: String(cfg.color || '#2563eb').slice(0, 16),
@@ -352,6 +254,8 @@ function sanitizeRacingSave(raw: Partial<RacingCloudSave>, fallbackName: string)
     xp: Math.max(0, Math.min(100000000, Math.round(Number(raw.xp) || 0))),
     wins: Math.max(0, Math.min(1000000, Math.round(Number(raw.wins) || 0))),
     unlockedCars: unlockedCars.length > 0 ? unlockedCars : ['bmw'],
+    unlockedItems,
+    upgrades,
     custom,
     selectedCar: String(raw.selectedCar || 'bmw').slice(0, 24) || 'bmw',
     selectedTrack,
@@ -372,7 +276,7 @@ export async function loadUserCloudSave(uid: string): Promise<RacingCloudSave | 
 }
 
 export async function saveUserCloudSave(user: User, save: Partial<RacingCloudSave>): Promise<void> {
-  if (!user) return;
+  if (!user.emailVerified) return;
   const clean = sanitizeRacingSave(save, user.displayName || 'Driver');
   const path = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
@@ -414,7 +318,7 @@ export async function submitGlobalTrackRecord(
     driverName: string;
   }
 ): Promise<void> {
-  if (!user) return;
+  if (!user.emailVerified) return;
   const trackId = VALID_TRACKS.has(payload.trackId) ? payload.trackId : 'city';
   const mode = VALID_MODES.has(payload.mode) ? payload.mode : 'Race';
   const lapTime = Number(payload.time);
@@ -455,7 +359,7 @@ export async function submitGlobalTrackRecord(
 }
 
 export async function fetchGlobalTrackRecords(trackId: string): Promise<GlobalTrackRecord[]> {
-  if (!auth.currentUser) return [];
+  if (!auth.currentUser?.emailVerified) return [];
   const safeTrack = normalizeTrackId(trackId);
   const path = 'trackRecords';
   try {

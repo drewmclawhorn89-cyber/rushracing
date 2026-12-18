@@ -31,10 +31,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Email/password sign-in with email confirmation disabled: a signed-in
-    // session is the trust boundary (email_verified is always false then).
     function isVerifiedSignedIn() {
-      return isSignedIn();
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
@@ -62,6 +60,16 @@ service cloud.firestore {
         && (list.size() == 0 || (list[0] is string && list[0].size() >= 1 && list[0].size() <= 24));
     }
 
+    function isValidUpgradesMap(upg) {
+      return upg is map
+        && upg.keys().hasAll(['engine', 'grip', 'nitro', 'armor'])
+        && upg.keys().hasOnly(['engine', 'grip', 'nitro', 'armor'])
+        && upg.engine is number && upg.engine >= 0 && upg.engine <= 3
+        && upg.grip is number && upg.grip >= 0 && upg.grip <= 3
+        && upg.nitro is number && upg.nitro >= 0 && upg.nitro <= 3
+        && upg.armor is number && upg.armor >= 0 && upg.armor <= 3;
+    }
+
     function isValidRacingUserProfile(data) {
       return data.keys().hasAll([
           'ownerId', 'displayName', 'email', 'photoURL',
@@ -71,7 +79,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'displayName', 'email', 'photoURL',
-          'coins', 'xp', 'wins', 'unlockedCars', 'custom',
+          'coins', 'xp', 'wins', 'unlockedCars', 'unlockedItems', 'upgrades', 'custom',
           'selectedCar', 'selectedTrack', 'onlineName',
           'createdAt', 'updatedAt'
         ])
@@ -83,8 +91,10 @@ service cloud.firestore {
         && data.coins is number && data.coins >= 0 && data.coins <= 100000000
         && data.xp is number && data.xp >= 0 && data.xp <= 100000000
         && data.wins is number && data.wins >= 0 && data.wins <= 1000000
-        && isValidStringList(data.unlockedCars, 12)
-        && data.custom is map && data.custom.keys().size() <= 12
+        && isValidStringList(data.unlockedCars, 24)
+        && (!('unlockedItems' in data) || isValidStringList(data.unlockedItems, 16))
+        && (!('upgrades' in data) || isValidUpgradesMap(data.upgrades))
+        && data.custom is map && data.custom.keys().size() <= 24
         && data.selectedCar is string && data.selectedCar.size() >= 1 && data.selectedCar.size() <= 24
         && isValidTrack(data.selectedTrack)
         && data.onlineName is string && data.onlineName.size() >= 1 && data.onlineName.size() <= 16
@@ -197,7 +207,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'email', 'photoURL', 'coins', 'xp', 'wins',
-          'unlockedCars', 'custom', 'selectedCar', 'selectedTrack',
+          'unlockedCars', 'unlockedItems', 'upgrades', 'custom', 'selectedCar', 'selectedTrack',
           'onlineName', 'updatedAt'
         ]);
       allow delete: if false;

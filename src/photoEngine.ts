@@ -24,6 +24,34 @@ export interface TrackProp {
   accent?: string;
 }
 
+export interface BoostPad {
+  id: number;
+  x: number;
+  z: number;
+  s: number;
+  idx: number;
+  lateral: number;
+  tx: number;
+  tz: number;
+  rx: number;
+  rz: number;
+  w: number;
+  len: number;
+  activeFlash: number;
+}
+
+export interface CoinPickup {
+  id: number;
+  x: number;
+  z: number;
+  s: number;
+  lateral: number;
+  value: number;
+  collected: boolean;
+  respawnTimer: number;
+  phase: number;
+}
+
 export interface TrackWorldData {
   def: any;
   samples: TrackSample[];
@@ -36,6 +64,8 @@ export interface TrackWorldData {
   weather: string;
   props: TrackProp[];
   hazards: TrackProp[];
+  boostPads: BoostPad[];
+  coinPickups: CoinPickup[];
   sampleProps: TrackProp[][];
 }
 
@@ -365,6 +395,78 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
     }
   }
 
+  // On-track Boost Pads & Coin Pickups (avoiding start grid, pit lane, and hazards)
+  const boostPads: BoostPad[] = [];
+  const boostCount = 6;
+  for (let b = 0; b < boostCount; b++) {
+    const baseS = 0.11 + (b / boostCount) * 0.75;
+    let bestIdx = Math.floor(baseS * SAMPLE_COUNT) % SAMPLE_COUNT;
+    let placed = false;
+    for (let shift = 0; shift < 28 && !placed; shift++) {
+      const tryIdx = (bestIdx + (shift % 2 === 0 ? shift : -shift) + SAMPLE_COUNT) % SAMPLE_COUNT;
+      const samp = samples[tryIdx];
+      const latPattern = b % 3 === 0 ? 0 : b % 3 === 1 ? -halfW * 0.36 : halfW * 0.36;
+      const px = samp.pos.x + samp.right.x * latPattern;
+      const pz = samp.pos.z + samp.right.z * latPattern;
+      let clash = false;
+      for (const eh of hazards) {
+        if ((eh.x - px) ** 2 + (eh.z - pz) ** 2 < 64) { clash = true; break; }
+      }
+      if (clash) continue;
+      boostPads.push({
+        id: boostPads.length,
+        x: px,
+        z: pz,
+        s: tryIdx / SAMPLE_COUNT,
+        idx: tryIdx,
+        lateral: latPattern,
+        tx: samp.tangent.x,
+        tz: samp.tangent.z,
+        rx: samp.right.x,
+        rz: samp.right.z,
+        w: 3.3,
+        len: 7.4,
+        activeFlash: 0
+      });
+      placed = true;
+    }
+  }
+
+  const coinPickups: CoinPickup[] = [];
+  const coinClusters = 6;
+  for (let c = 0; c < coinClusters; c++) {
+    const startFrac = 0.08 + (c / coinClusters) * 0.78;
+    const baseIdx = Math.floor(startFrac * SAMPLE_COUNT) % SAMPLE_COUNT;
+    const laneSign = c % 2 === 0 ? 1 : -1;
+    const baseLat = laneSign * halfW * (0.28 + (c % 3) * 0.12);
+    for (let k = 0; k < 3; k++) {
+      const idx = (baseIdx + k * 4) % SAMPLE_COUNT;
+      const samp = samples[idx];
+      const lat = clamp(baseLat + (k - 1) * laneSign * -0.9, -halfW * 0.65, halfW * 0.65);
+      const cx = samp.pos.x + samp.right.x * lat;
+      const cz = samp.pos.z + samp.right.z * lat;
+      let clash = false;
+      for (const eh of hazards) {
+        if ((eh.x - cx) ** 2 + (eh.z - cz) ** 2 < 20) { clash = true; break; }
+      }
+      for (const bp of boostPads) {
+        if ((bp.x - cx) ** 2 + (bp.z - cz) ** 2 < 36) { clash = true; break; }
+      }
+      if (clash) continue;
+      coinPickups.push({
+        id: coinPickups.length,
+        x: cx,
+        z: cz,
+        s: idx / SAMPLE_COUNT,
+        lateral: lat,
+        value: 50,
+        collected: false,
+        respawnTimer: 0,
+        phase: (c * 3 + k) * 0.55
+      });
+    }
+  }
+
   return {
     def: trackDef,
     samples,
@@ -377,6 +479,8 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
     weather,
     props,
     hazards,
+    boostPads,
+    coinPickups,
     sampleProps
   };
 }
@@ -1186,18 +1290,20 @@ export class RealLifeRenderer {
       camZ = player.z + Math.cos(camYaw) * 0.35;
       camHeight = 1.38;
       horizonY = H * 0.41;
-      const nitroKick = player.nitroActive ? 1.06 : 1.0;
+      const isBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
+      const nitroKick = isBoosted ? 1.07 : 1.0;
       fovScale = W * 0.88 * nitroKick;
       focalY = H * 1.24 * nitroKick;
     } else {
       const driftOffset = clamp((player.latSpeedVisual || 0) * 1.4, -0.07, 0.07);
       camYaw = nextYaw + driftOffset;
-      const camDist = player.nitroActive ? 6.9 : 6.35;
+      const isBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
+      const camDist = isBoosted ? 6.9 : 6.35;
       camX = player.x - Math.sin(camYaw) * camDist;
       camZ = player.z - Math.cos(camYaw) * camDist;
       camHeight = 2.62;
       horizonY = H * 0.42;
-      const nitroKick = player.nitroActive ? 1.07 : 1.0;
+      const nitroKick = isBoosted ? 1.08 : 1.0;
       fovScale = W * 0.80 * nitroKick;
       focalY = H * 1.18 * nitroKick;
     }
@@ -1471,7 +1577,86 @@ export class RealLifeRenderer {
       }
     }
 
-    // 5. WORLD-SPACE PROPS, START GANTRY, OPPONENTS & SMOKE (ALL TRUE 3D CAMERA PROJECTED)
+    // 4B. FLUSH ON-TRACK BOOST PADS (Glowing neon speed strips + animated chevrons)
+    const nowSec = performance.now() * 0.001;
+    const drawWorldFlatPoly = (pts: Vec2[], yHeight: number, fillStyle: string) => {
+      const camPoly = pts.map((p) => toCam(p.x, p.z));
+      const clipped = clipPolygonNearZ(camPoly, Z_NEAR);
+      if (clipped.length < 3) return;
+      ctx.fillStyle = fillStyle;
+      ctx.beginPath();
+      for (let k = 0; k < clipped.length; k++) {
+        const pt = projectPt(clipped[k].x, yHeight, clipped[k].z);
+        if (k === 0) ctx.moveTo(pt.sx, pt.sy);
+        else ctx.lineTo(pt.sx, pt.sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    if (track.boostPads && track.boostPads.length) {
+      for (let i = 0; i < track.boostPads.length; i++) {
+        const pad = track.boostPads[i];
+        const cp = toCam(pad.x, pad.z);
+        if (cp.z < -8 || cp.z > 210) continue;
+        const hw = pad.w * 0.5;
+        const hl = pad.len * 0.5;
+        const flashBoost = clamp(pad.activeFlash || 0, 0, 1);
+
+        const padPt = (u: number, v: number): Vec2 => ({
+          x: pad.x + pad.rx * u + pad.tx * v,
+          z: pad.z + pad.rz * u + pad.tz * v
+        });
+
+        // Outer neon cyan glow rim
+        drawWorldFlatPoly(
+          [padPt(-hw - 0.25, -hl - 0.25), padPt(hw + 0.25, -hl - 0.25), padPt(hw + 0.25, hl + 0.25), padPt(-hw - 0.25, hl + 0.25)],
+          0.02,
+          `rgba(0, 229, 255, ${0.42 + flashBoost * 0.45})`
+        );
+        // Dark metallic pad plate
+        drawWorldFlatPoly(
+          [padPt(-hw, -hl), padPt(hw, -hl), padPt(hw, hl), padPt(-hw, hl)],
+          0.03,
+          'rgba(8, 22, 42, 0.92)'
+        );
+        // Three forward-scrolling glowing chevrons
+        for (let c = 0; c < 3; c++) {
+          const pulse = 0.5 + 0.5 * Math.sin(nowSec * 9 - c * 1.45);
+          const vBase = -hl * 0.62 + c * (pad.len * 0.28);
+          const chevDepth = pad.len * 0.16;
+          const chevThick = 0.45;
+          const chevCol = flashBoost > 0.1
+            ? `rgba(224, 242, 254, ${0.85 + flashBoost * 0.15})`
+            : `rgba(${Math.round(40 + pulse * 180)}, ${Math.round(225 + pulse * 30)}, 255, ${0.58 + pulse * 0.42})`;
+
+          // Left chevron wing
+          drawWorldFlatPoly(
+            [
+              padPt(-hw * 0.78, vBase - chevThick),
+              padPt(0, vBase + chevDepth - chevThick),
+              padPt(0, vBase + chevDepth + chevThick),
+              padPt(-hw * 0.78, vBase + chevThick)
+            ],
+            0.04,
+            chevCol
+          );
+          // Right chevron wing
+          drawWorldFlatPoly(
+            [
+              padPt(0, vBase + chevDepth - chevThick),
+              padPt(hw * 0.78, vBase - chevThick),
+              padPt(hw * 0.78, vBase + chevThick),
+              padPt(0, vBase + chevDepth + chevThick)
+            ],
+            0.04,
+            chevCol
+          );
+        }
+      }
+    }
+
+    // 5. WORLD-SPACE PROPS, START GANTRY, COINS, OPPONENTS & SMOKE (ALL TRUE 3D CAMERA PROJECTED)
     const drawList: Array<{ z: number; fn: () => void }> = [];
 
     // Start / Finish Gantry Pillars
@@ -1507,7 +1692,7 @@ export class RealLifeRenderer {
             ctx.font = `800 ${Math.max(9, Math.round(barH * 0.62))}px system-ui, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('APEX RUSH', midX, midY);
+            ctx.fillText('RUSH RACING', midX, midY);
           }
         }
       });
@@ -1650,6 +1835,87 @@ export class RealLifeRenderer {
       });
     }
 
+    // Floating Spinning Coin Pickups
+    if (track.coinPickups && track.coinPickups.length) {
+      for (let i = 0; i < track.coinPickups.length; i++) {
+        const coin = track.coinPickups[i];
+        if (coin.collected) continue;
+        const cp = toCam(coin.x, coin.z);
+        if (cp.z < 1.8 || cp.z > 200) continue;
+        const bobY = 0.98 + Math.sin(nowSec * 3.8 + coin.phase) * 0.18;
+        const coinPt = projectPt(cp.x, bobY, cp.z);
+        const groundPt = projectPt(cp.x, 0, cp.z);
+        const rad = Math.max(4, (0.72 / cp.z) * fovScale);
+        if (coinPt.sx + rad < -40 || coinPt.sx - rad > W + 40) continue;
+
+        drawList.push({
+          z: cp.z,
+          fn: () => {
+            const spin = Math.cos(nowSec * 3.6 + coin.phase);
+            const rx = Math.max(rad * 0.18, Math.abs(spin) * rad);
+
+            // Ground shadow & subtle golden reflection
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+            ctx.beginPath();
+            ctx.ellipse(groundPt.sx, groundPt.sy, rad * 0.72, Math.max(1.5, rad * 0.22), 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Outer golden glow
+            const glow = ctx.createRadialGradient(coinPt.sx, coinPt.sy, rad * 0.1, coinPt.sx, coinPt.sy, rad * 1.9);
+            glow.addColorStop(0, 'rgba(251, 191, 36, 0.42)');
+            glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(coinPt.sx, coinPt.sy, rad * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 3D rim thickness when edge-on
+            const thickness = (1 - Math.abs(spin)) * rad * 0.28;
+            if (thickness > 0.6) {
+              ctx.fillStyle = '#b45309';
+              ctx.beginPath();
+              ctx.ellipse(coinPt.sx + (spin >= 0 ? -thickness : thickness), coinPt.sy, rx, rad, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Main gold coin face
+            const faceGrad = ctx.createLinearGradient(coinPt.sx - rx, coinPt.sy - rad, coinPt.sx + rx, coinPt.sy + rad);
+            faceGrad.addColorStop(0, '#fef08a');
+            faceGrad.addColorStop(0.45, '#f59e0b');
+            faceGrad.addColorStop(1, '#b45309');
+            ctx.fillStyle = faceGrad;
+            ctx.beginPath();
+            ctx.ellipse(coinPt.sx, coinPt.sy, rx, rad, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = Math.max(1, rad * 0.12);
+            ctx.stroke();
+
+            if (rx > rad * 0.42 && rad > 7) {
+              ctx.strokeStyle = 'rgba(146, 64, 14, 0.55)';
+              ctx.lineWidth = Math.max(1, rad * 0.08);
+              ctx.beginPath();
+              ctx.ellipse(coinPt.sx, coinPt.sy, rx * 0.72, rad * 0.72, 0, 0, Math.PI * 2);
+              ctx.stroke();
+
+              if (rad > 11) {
+                ctx.fillStyle = '#78350f';
+                ctx.font = `900 ${Math.round(rad * 0.92)}px system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.save();
+                ctx.translate(coinPt.sx, coinPt.sy + 0.5);
+                ctx.scale(Math.max(0.28, Math.abs(spin)), 1);
+                ctx.fillText('$', 0, 0);
+                ctx.restore();
+              }
+            }
+          }
+        });
+      }
+    }
+
     // Collect Opponent Cars (AI + Online Remotes + Ghost),
     const oppList: Array<{
       x: number;
@@ -1675,7 +1941,7 @@ export class RealLifeRenderer {
         color: c.colorHex || c.carDef.defaultColor,
         name: c.name,
         braking: c.braking,
-        nitroActive: c.nitroActive,
+        nitroActive: Boolean(c.nitroActive || (c.boostPadTimer || 0) > 0),
         showTag: false,
         spoiler: c.spoiler || 'street',
         wheels: c.wheels || '5spoke',
@@ -1719,7 +1985,7 @@ export class RealLifeRenderer {
         color: player.colorHex || player.carDef.defaultColor,
         name: '',
         braking: params.keys.brake || params.keys.drift,
-        nitroActive: player.nitroActive,
+        nitroActive: Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
         spoiler: player.spoiler || 'street',
         wheels: player.wheels || '5spoke',
         roll: clamp(player.latSpeedVisual || 0, -0.04, 0.04)
@@ -1849,7 +2115,7 @@ export class RealLifeRenderer {
         pColor,
         false,
         isBraking,
-        player.nitroActive,
+        Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
         '',
         steerRoll,
         bounce,
@@ -1860,9 +2126,10 @@ export class RealLifeRenderer {
     }
 
     // 8. HIGH-SPEED FORZA PERIPHERAL MOTION STREAKS
+    const playerBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
     const speedRatio = clamp((player.speed - 38) / 48, 0, 1);
-    if (speedRatio > 0.05 || player.nitroActive) {
-      const intensity = player.nitroActive ? Math.max(0.65, speedRatio) : speedRatio * 0.55;
+    if (speedRatio > 0.05 || playerBoosted) {
+      const intensity = playerBoosted ? Math.max(0.68, speedRatio) : speedRatio * 0.55;
       const cx = W * 0.5;
       const cy = horizonY;
       ctx.save();
@@ -1871,8 +2138,8 @@ export class RealLifeRenderer {
         const ang = (i / 22) * Math.PI * 2 + (performance.now() * 0.0007);
         const rInner = Math.max(W, H) * (0.36 - intensity * 0.06);
         const rOuter = Math.max(W, H) * 0.72;
-        ctx.strokeStyle = player.nitroActive && i % 3 === 0
-          ? `rgba(56, 189, 248, ${intensity * 0.24})`
+        ctx.strokeStyle = playerBoosted && i % 3 === 0
+          ? `rgba(56, 189, 248, ${intensity * 0.28})`
           : `rgba(248, 250, 252, ${intensity * 0.14})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -2139,6 +2406,54 @@ export class RealLifeRenderer {
       }
     }
 
+    // Boost Pads (top-down drone view)
+    const droneNow = performance.now() * 0.001;
+    if (track.boostPads) {
+      for (let i = 0; i < track.boostPads.length; i++) {
+        const pad = track.boostPads[i];
+        if (Math.abs(pad.x - player.x) > viewRad || Math.abs(pad.z - player.z) > viewRad) continue;
+        ctx.save();
+        ctx.translate(pad.x, pad.z);
+        ctx.rotate(Math.atan2(pad.tx, -pad.tz));
+        ctx.fillStyle = (pad.activeFlash || 0) > 0.1 ? 'rgba(224, 242, 254, 0.85)' : 'rgba(6, 182, 212, 0.55)';
+        ctx.fillRect(-pad.w * 0.54, -pad.len * 0.52, pad.w * 1.08, pad.len * 1.04);
+        ctx.fillStyle = 'rgba(8, 22, 42, 0.92)';
+        ctx.fillRect(-pad.w * 0.48, -pad.len * 0.48, pad.w * 0.96, pad.len * 0.96);
+        for (let c = 0; c < 3; c++) {
+          const cy = pad.len * 0.28 - c * (pad.len * 0.26);
+          const pulse = 0.55 + 0.45 * Math.sin(droneNow * 9 - c * 1.45);
+          ctx.strokeStyle = `rgba(103, 232, 249, ${pulse})`;
+          ctx.lineWidth = 0.55;
+          ctx.beginPath();
+          ctx.moveTo(-pad.w * 0.34, cy + 0.85);
+          ctx.lineTo(0, cy - 0.6);
+          ctx.lineTo(pad.w * 0.34, cy + 0.85);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Coin Pickups (top-down drone view)
+    if (track.coinPickups) {
+      for (let i = 0; i < track.coinPickups.length; i++) {
+        const coin = track.coinPickups[i];
+        if (coin.collected) continue;
+        if (Math.abs(coin.x - player.x) > viewRad || Math.abs(coin.z - player.z) > viewRad) continue;
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+        ctx.beginPath();
+        ctx.arc(coin.x, coin.z, 1.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(coin.x, coin.z, 0.78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 0.2;
+        ctx.stroke();
+      }
+    }
+
     // Track hazards
     for (let i = 0; i < track.hazards.length; i++) {
       const hz = track.hazards[i];
@@ -2257,7 +2572,7 @@ export class RealLifeRenderer {
 
     if (ghostCar) drawTopCar(ghostCar.x, ghostCar.z, ghostCar.h, '#06b6d4', true, false, false, '');
     cars.forEach((c) => {
-      if (c !== player) drawTopCar(c.x, c.z, c.heading, c.colorHex || c.carDef.defaultColor, false, !!c.braking, !!c.nitroActive, '');
+      if (c !== player) drawTopCar(c.x, c.z, c.heading, c.colorHex || c.carDef.defaultColor, false, !!c.braking, !!(c.nitroActive || (c.boostPadTimer || 0) > 0), '');
     });
     remotes.forEach((r) => {
       drawTopCar(r.x, r.z, r.heading, r.colorHex || r.carDef.defaultColor, false, !!r.braking, !!r.nitroActive, r.name);
@@ -2269,7 +2584,7 @@ export class RealLifeRenderer {
       player.colorHex || player.carDef.defaultColor,
       false,
       params.keys.brake || params.keys.drift,
-      player.nitroActive,
+      Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
       ''
     );
 
