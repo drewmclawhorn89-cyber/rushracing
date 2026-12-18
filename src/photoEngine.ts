@@ -1,3 +1,5 @@
+import { RealWorld3DEngine } from './world3d';
+
 export interface Vec2 {
   x: number;
   z: number;
@@ -486,17 +488,91 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
 }
 
 const IMAGE_URLS = {
-  bg_city: '/src/assets/images/bg_city_streets_1795015212726.jpg',
+  bg_city: '/src/assets/images/bg_city_panorama.jpg',
   bg_desert: '/src/assets/images/bg_desert_highway_1795015213465.jpg',
   bg_mountain: '/src/assets/images/bg_mountain_pass_1795015213670.jpg',
   bg_coastal: '/src/assets/images/bg_coastal_raceway_1795015213884.jpg',
   studio_gt: '/src/assets/images/car_studio_gt_1795015214339.jpg',
   studio_muscle: '/src/assets/images/car_studio_muscle_1795015216206.jpg',
   studio_hyper: '/src/assets/images/car_studio_hyper_1795015214608.jpg',
-  chase_raw: '/src/assets/images/car_chase_rear_1795015216397.jpg',
+  chase_gt: '/src/assets/images/car_chase_rear_1795015216397.jpg',
+  chase_muscle: '/src/assets/images/car_chase_muscle.jpg',
+  chase_hyper: '/src/assets/images/car_chase_hyper.jpg',
   top_raw: '/src/assets/images/car_topdown_real_1795015215132.jpg',
   cockpit_raw: '/src/assets/images/cockpit_interior_1795015216001.jpg'
 } as const;
+
+type CarClassKey = 'gt' | 'muscle' | 'hyper';
+
+interface ChaseCutoutProfile {
+  leftTireX: number;
+  rightTireX: number;
+  bottomCutY: number;
+  featherStartY: number;
+  diffY: number;
+  diffX1: number;
+  diffX2: number;
+  cropX: number;
+  cropY: number;
+  cropW: number;
+  cropH: number;
+  bgMaxC: number;
+  floorMaxC: number;
+}
+
+const CHASE_PROFILES: Record<CarClassKey, ChaseCutoutProfile> = {
+  gt: {
+    leftTireX: 0.182,
+    rightTireX: 0.818,
+    bottomCutY: 0.766,
+    featherStartY: 0.742,
+    diffY: 0.715,
+    diffX1: 0.305,
+    diffX2: 0.695,
+    cropX: 0.175,
+    cropY: 0.22,
+    cropW: 0.65,
+    cropH: 0.55,
+    bgMaxC: 84,
+    floorMaxC: 92
+  },
+  muscle: {
+    leftTireX: 0.158,
+    rightTireX: 0.842,
+    bottomCutY: 0.858,
+    featherStartY: 0.836,
+    diffY: 0.79,
+    diffX1: 0.275,
+    diffX2: 0.725,
+    cropX: 0.148,
+    cropY: 0.21,
+    cropW: 0.704,
+    cropH: 0.654,
+    bgMaxC: 86,
+    floorMaxC: 112
+  },
+  hyper: {
+    leftTireX: 0.162,
+    rightTireX: 0.838,
+    bottomCutY: 0.812,
+    featherStartY: 0.79,
+    diffY: 0.755,
+    diffX1: 0.275,
+    diffX2: 0.725,
+    cropX: 0.152,
+    cropY: 0.295,
+    cropW: 0.696,
+    cropH: 0.525,
+    bgMaxC: 86,
+    floorMaxC: 96
+  }
+};
+
+function getCarClassFromBodyType(bodyType?: string): CarClassKey {
+  if (bodyType === 'muscle' || bodyType === 'viper') return 'muscle';
+  if (bodyType === 'super' || bodyType === 'hyper') return 'hyper';
+  return 'gt';
+}
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -515,7 +591,8 @@ function createCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRendering
   return [c, ctx];
 }
 
-function extractChaseCarCanvas(img: HTMLImageElement): HTMLCanvasElement {
+function extractChaseCarCanvas(img: HTMLImageElement, carClass: CarClassKey): HTMLCanvasElement {
+  const prof = CHASE_PROFILES[carClass];
   const w = img.naturalWidth || 1200;
   const h = img.naturalHeight || 896;
   const [c, ctx] = createCanvas(w, h);
@@ -534,13 +611,14 @@ function extractChaseCarCanvas(img: HTMLImageElement): HTMLCanvasElement {
     const b = d[idx + 2];
     const maxc = Math.max(r, g, b);
     const minc = Math.min(r, g, b);
-    // Studio wall & floor are neutral dark-to-mid slate; pearl car body is bright (maxc >= 90),
-    // red taillights have high R-B chroma, and tires inside tire box are ultra-dark (maxc < 22)
-    if (maxc >= 82 || maxc - minc > 20) return false;
+    const maxAllowed = y >= h * 0.62 ? prof.floorMaxC : prof.bgMaxC;
+    if (maxc >= maxAllowed || maxc - minc > 18) return false;
     // Preserve deep black tires & diffuser inside car footprint once below top fender line
-    if (y >= h * 0.56 && x >= w * 0.197 && x <= w * 0.803 && maxc < 26) return false;
+    if (y >= h * 0.54 && x >= w * prof.leftTireX && x <= w * prof.rightTireX && maxc < 30) return false;
+    // Preserve dark carbon wing, roof & rear glass inside car silhouette
+    if (carClass === 'hyper' && y >= h * 0.34 && x >= w * 0.21 && x <= w * 0.79 && maxc < 38) return false;
     const nDist = Math.abs(r - refR) + Math.abs(g - refG) + Math.abs(b - refB);
-    return nDist < 36;
+    return nDist < (y < h * 0.58 ? 22 : 40);
   };
 
   const seedPixel = (x: number, y: number) => {
@@ -549,7 +627,7 @@ function extractChaseCarCanvas(img: HTMLImageElement): HTMLCanvasElement {
     if (visited[p]) return;
     const idx = p * 4;
     const maxc = Math.max(d[idx], d[idx + 1], d[idx + 2]);
-    if (maxc < 85) {
+    if (maxc < prof.floorMaxC + 8) {
       visited[p] = 1;
       queue[tail++] = p;
     }
@@ -589,34 +667,54 @@ function extractChaseCarCanvas(img: HTMLImageElement): HTMLCanvasElement {
   }
 
   // Clean concrete studio floor below tire contact line & under diffuser gap
-  const leftTireX = Math.floor(w * 0.196);
-  const rightTireX = Math.floor(w * 0.804);
-  const bottomCutY = Math.floor(h * 0.766);
-  const diffX1 = Math.floor(w * 0.305);
-  const diffX2 = Math.floor(w * 0.695);
+  const leftTireX = Math.floor(w * prof.leftTireX);
+  const rightTireX = Math.floor(w * prof.rightTireX);
+  const bottomCutY = Math.floor(h * prof.bottomCutY);
+  const featherStartY = Math.floor(h * prof.featherStartY);
+  const diffY = Math.floor(h * prof.diffY);
+  const diffX1 = Math.floor(w * prof.diffX1);
+  const diffX2 = Math.floor(w * prof.diffX2);
 
-  for (let y = Math.floor(h * 0.60); y < h; y++) {
+  for (let y = Math.floor(h * 0.58); y < h; y++) {
     for (let x = 0; x < w; x++) {
       const idx = (y * w + x) * 4;
       if (d[idx + 3] === 0) continue;
       if (y > bottomCutY || x < leftTireX || x > rightTireX) {
         d[idx + 3] = 0;
-      } else if (y > Math.floor(h * 0.715) && x >= diffX1 && x <= diffX2) {
+      } else if (y > diffY && x >= diffX1 && x <= diffX2) {
         const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
-        if (lum > 24) d[idx + 3] = 0;
-      } else if (y > Math.floor(h * 0.742)) {
-        const t = (y - h * 0.742) / (bottomCutY - h * 0.742);
+        if (lum > 28) d[idx + 3] = 0;
+      } else if (y > featherStartY) {
+        const t = (y - featherStartY) / Math.max(1, bottomCutY - featherStartY);
         d[idx + 3] = Math.round(d[idx + 3] * clamp(1 - t * 0.85, 0, 1));
       }
     }
   }
 
+  // Anti-alias outer silhouette border pixels by 1px soft feather to eliminate dark halo against bright sky
+  const alphaCopy = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) alphaCopy[i] = d[i * 4 + 3];
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      if (alphaCopy[p] > 0) {
+        if (
+          alphaCopy[p - 1] === 0 ||
+          alphaCopy[p + 1] === 0 ||
+          alphaCopy[p - w] === 0 ||
+          alphaCopy[p + w] === 0
+        ) {
+          d[p * 4 + 3] = Math.round(alphaCopy[p] * 0.55);
+        }
+      }
+    }
+  }
+
   ctx.putImageData(imgData, 0, 0);
-  // Tight crop around car silhouette
-  const cropX = Math.floor(w * 0.185);
-  const cropY = Math.floor(h * 0.22);
-  const cropW = Math.floor(w * 0.63);
-  const cropH = Math.floor(h * 0.55);
+  const cropX = Math.floor(w * prof.cropX);
+  const cropY = Math.floor(h * prof.cropY);
+  const cropW = Math.floor(w * prof.cropW);
+  const cropH = Math.floor(h * prof.cropH);
   const [out, octx] = createCanvas(cropW, cropH);
   octx.drawImage(c, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
   return out;
@@ -671,7 +769,6 @@ function extractTopDownCarCanvas(img: HTMLImageElement): HTMLCanvasElement {
       const nr = d[ni], ng = d[ni + 1], nb = d[ni + 2];
       const maxc = Math.max(nr, ng, nb);
       const minc = Math.min(nr, ng, nb);
-      // Top-down car studio background is neutral medium-dark gray (38..78), while car is silver (>95) or black shadow/trim (<30)
       if (maxc < 86 && maxc > 24 && (maxc - minc) < 16) {
         const diff = Math.abs(nr - r) + Math.abs(ng - g) + Math.abs(nb - b);
         if (diff < 32) {
@@ -735,18 +832,53 @@ function extractCockpitOverlay(img: HTMLImageElement): HTMLCanvasElement {
     const y = (p / w) | 0;
     const idx = p * 4;
     const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
-    d[idx + 3] = lum > 224 ? 0 : Math.round(((224 - lum) / 34) * 185);
+    d[idx + 3] = lum > 205 ? 0 : Math.round(((205 - lum) / 45) * 180);
     pushIfWhite(x + 1, y);
     pushIfWhite(x - 1, y);
     pushIfWhite(x, y + 1);
     pushIfWhite(x, y - 1);
   }
 
+  // De-fringe any bright white halo pixels bordering the transparent windshield opening
+  for (let pass = 0; pass < 2; pass++) {
+    const alphaSnap = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) alphaSnap[i] = d[i * 4 + 3];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (alphaSnap[p] === 0) continue;
+        const nearTrans =
+          alphaSnap[p - 1] < 40 ||
+          alphaSnap[p + 1] < 40 ||
+          alphaSnap[p - w] < 40 ||
+          alphaSnap[p + w] < 40;
+        if (nearTrans) {
+          const idx = p * 4;
+          const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
+          if (lum > 145) {
+            d[idx + 3] = 0;
+          } else {
+            d[idx] = Math.round(d[idx] * 0.65);
+            d[idx + 1] = Math.round(d[idx + 1] * 0.65);
+            d[idx + 2] = Math.round(d[idx + 2] * 0.65);
+            d[idx + 3] = Math.round(d[idx + 3] * 0.72);
+          }
+        }
+      }
+    }
+  }
+
   ctx.putImageData(imgData, 0, 0);
   return c;
 }
 
-function buildTintedSprite(base: HTMLCanvasElement, hexColor: string, isGhost = false): HTMLCanvasElement {
+// Clearcoat-preserving metallic automotive paint tinting + environment lighting match
+function buildTintedSprite(
+  base: HTMLCanvasElement,
+  hexColor: string,
+  isGhost = false,
+  weather = 'sunny'
+): HTMLCanvasElement {
   const w = base.width;
   const h = base.height;
   const [c, ctx] = createCanvas(w, h);
@@ -768,26 +900,68 @@ function buildTintedSprite(base: HTMLCanvasElement, hexColor: string, isGhost = 
   }
 
   const [tr, tg, tb] = hexToRgb(hexColor);
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] === 0) continue;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    const maxc = Math.max(r, g, b);
-    const minc = Math.min(r, g, b);
-    const sat = maxc > 0 ? (maxc - minc) / maxc : 0;
-    // Tint silver-white metallic paint panels while keeping red taillights, dark tires, and glass untouched
-    if (maxc > 76 && sat < 0.24) {
-      const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
-      const shade = Math.pow(lum, 0.92);
-      const spec = lum > 0.88 ? (lum - 0.88) * 140 : 0;
-      const mix = clamp((maxc - 76) / 65, 0, 1);
-      const nr = clamp(tr * shade * 1.12 + spec, 0, 255);
-      const ng = clamp(tg * shade * 1.12 + spec, 0, 255);
-      const nb = clamp(tb * shade * 1.12 + spec, 0, 255);
-      d[i] = Math.round(lerp(r, nr, mix));
-      d[i + 1] = Math.round(lerp(g, ng, mix));
-      d[i + 2] = Math.round(lerp(b, nb, mix));
+  const isNight = weather === 'night';
+  const isSunset = weather === 'sunset';
+  const isRain = weather === 'rain';
+
+  // Environmental light multiplier & sky clearcoat bounce
+  const envR = isNight ? 0.56 : isSunset ? 1.12 : isRain ? 0.82 : 1.02;
+  const envG = isNight ? 0.62 : isSunset ? 0.94 : isRain ? 0.86 : 1.01;
+  const envB = isNight ? 0.78 : isSunset ? 0.84 : isRain ? 0.94 : 0.99;
+
+  for (let y = 0; y < h; y++) {
+    const vNorm = y / h; // 0 = roof/sky-facing clearcoat, 1 = bottom tires/road bounce
+    const skyReflect = Math.pow(clamp(1 - vNorm * 1.45, 0, 1), 2);
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3] === 0) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const maxc = Math.max(r, g, b);
+      const minc = Math.min(r, g, b);
+      const sat = maxc > 0 ? (maxc - minc) / maxc : 0;
+
+      // Preserve glowing red taillights at full intensity even at night!
+      if (r > 130 && r - b > 55 && r - g > 30) {
+        if (isNight) {
+          d[i] = Math.min(255, Math.round(r * 1.15));
+        }
+        continue;
+      }
+
+      // Tint silver-white metallic paint panels while keeping dark tires, carbon diffuser, and tinted glass untouched
+      if (maxc > 74 && sat < 0.24) {
+        const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+        const shade = Math.pow(lum, 0.94);
+        // Glossy Fresnel clearcoat specular reflection on curved body contours
+        const spec = lum > 0.82 ? Math.pow((lum - 0.82) / 0.18, 1.35) * (isRain ? 135 : 110) : 0;
+        const mix = clamp((maxc - 74) / 58, 0, 1);
+
+        // Sky-facing clearcoat glint tint
+        const skyR = isSunset ? 255 : isNight ? 90 : isRain ? 185 : 225;
+        const skyG = isSunset ? 182 : isNight ? 120 : isRain ? 200 : 238;
+        const skyB = isSunset ? 138 : isNight ? 180 : isRain ? 220 : 255;
+        const coatAmt = skyReflect * (isRain ? 0.22 : isSunset ? 0.18 : 0.12) * lum;
+
+        const baseR = tr * shade * 1.12 * envR + spec * envR;
+        const baseG = tg * shade * 1.12 * envG + spec * envG;
+        const baseB = tb * shade * 1.12 * envB + spec * envB;
+
+        const nr = clamp(lerp(baseR, skyR, coatAmt), 0, 255);
+        const ng = clamp(lerp(baseG, skyG, coatAmt), 0, 255);
+        const nb = clamp(lerp(baseB, skyB, coatAmt), 0, 255);
+
+        d[i] = Math.round(lerp(r * envR, nr, mix));
+        d[i + 1] = Math.round(lerp(g * envG, ng, mix));
+        d[i + 2] = Math.round(lerp(b * envB, nb, mix));
+      } else {
+        // Subtle atmospheric lighting match on tires/trim/glass
+        d[i] = Math.min(255, Math.round(r * lerp(1, envR, 0.55)));
+        d[i + 1] = Math.min(255, Math.round(g * lerp(1, envG, 0.55)));
+        d[i + 2] = Math.min(255, Math.round(b * lerp(1, envB, 0.55)));
+      }
     }
   }
+
   ctx.putImageData(imgData, 0, 0);
   return c;
 }
@@ -801,7 +975,6 @@ function buildTintedStudioCanvas(img: HTMLImageElement, studioKey: string, hexCo
   const d = imgData.data;
 
   const [tr, tg, tb] = hexToRgb(hexColor);
-  // Elliptical mask localized tightly over the car body in each studio shot
   const cx = studioKey === 'studio_hyper' ? 0.50 : 0.52;
   const cy = studioKey === 'studio_hyper' ? 0.54 : 0.49;
   const rx = 0.37;
@@ -823,13 +996,12 @@ function buildTintedStudioCanvas(img: HTMLImageElement, studioKey: string, hexCo
       const minc = Math.min(r, g, b);
       const sat = maxc > 0 ? (maxc - minc) / maxc : 0;
 
-      // Only recolor neutral silver/white bodywork, leaving studio floor/walls/glass/lights untouched
       if (maxc > 78 && sat < 0.20) {
         const mask = clamp((1.0 - dist2) * 3.5, 0, 1);
         const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
         const shade = Math.pow(lum, 0.90);
-        const spec = lum > 0.86 ? (lum - 0.86) * 165 : 0;
-        const mix = clamp((maxc - 78) / 58, 0, 1) * mask;
+        const spec = lum > 0.84 ? Math.pow((lum - 0.84) / 0.16, 1.3) * 165 : 0;
+        const mix = clamp((maxc - 78) / 56, 0, 1) * mask;
         const nr = clamp(tr * shade * 1.15 + spec, 0, 255);
         const ng = clamp(tg * shade * 1.15 + spec, 0, 255);
         const nb = clamp(tb * shade * 1.15 + spec, 0, 255);
@@ -844,51 +1016,31 @@ function buildTintedStudioCanvas(img: HTMLImageElement, studioKey: string, hexCo
   return c;
 }
 
-interface CamPt3 {
-  x: number;
-  z: number;
-}
-
-// Clip a 3D XZ ground quad against near plane z >= zNear using Sutherland-Hodgman
-function clipPolygonNearZ(poly: CamPt3[], zNear: number): CamPt3[] {
-  const out: CamPt3[] = [];
-  const len = poly.length;
-  for (let i = 0; i < len; i++) {
-    const a = poly[i];
-    const b = poly[(i + 1) % len];
-    const aIn = a.z >= zNear;
-    const bIn = b.z >= zNear;
-    if (aIn && bIn) {
-      out.push(b);
-    } else if (aIn && !bIn) {
-      const t = (zNear - a.z) / (b.z - a.z);
-      out.push({ x: a.x + (b.x - a.x) * t, z: zNear });
-    } else if (!aIn && bIn) {
-      const t = (zNear - a.z) / (b.z - a.z);
-      out.push({ x: a.x + (b.x - a.x) * t, z: zNear });
-      out.push(b);
-    }
-  }
-  return out;
-}
-
 export class RealLifeRenderer {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  world3d: RealWorld3DEngine;
   width = window.innerWidth;
   height = window.innerHeight;
   dpr = 1;
 
   rawImages: Record<string, HTMLImageElement> = {};
-  chaseBase: HTMLCanvasElement | null = null;
+  chaseBases: Record<CarClassKey, HTMLCanvasElement | null> = {
+    gt: null,
+    muscle: null,
+    hyper: null
+  };
   topBase: HTMLCanvasElement | null = null;
   cockpitOverlay: HTMLCanvasElement | null = null;
   spriteCache = new Map<string, HTMLCanvasElement>();
   studioCache = new Map<string, HTMLCanvasElement>();
 
   rainDrops: Array<{ x: number; y: number; len: number; spd: number }> = [];
-  windshieldDrops: Array<{ x: number; y: number; r: number; vy: number }> = [];
+  windshieldDrops: Array<{ x: number; y: number; r: number; vy: number; vx: number }> = [];
   smoothCamYaw: number | null = null;
+  smoothFov = 55;
+  smoothRoll = 0;
+  skidTick = 0;
 
   constructor(container: HTMLElement) {
     this.canvas = document.createElement('canvas');
@@ -897,23 +1049,25 @@ export class RealLifeRenderer {
     this.canvas.style.height = '100%';
     container.appendChild(this.canvas);
     this.ctx = this.canvas.getContext('2d')!;
+    this.world3d = new RealWorld3DEngine();
     this.resize();
     this.initRain();
     this.preloadAssets();
   }
 
   initRain() {
-    this.rainDrops = Array.from({ length: 180 }, () => ({
+    this.rainDrops = Array.from({ length: 240 }, () => ({
       x: Math.random(),
       y: Math.random(),
-      len: 14 + Math.random() * 22,
-      spd: 1.4 + Math.random() * 0.9
+      len: 16 + Math.random() * 28,
+      spd: 1.55 + Math.random() * 1.05
     }));
-    this.windshieldDrops = Array.from({ length: 45 }, () => ({
-      x: 0.1 + Math.random() * 0.8,
-      y: Math.random() * 0.55,
-      r: 1.5 + Math.random() * 2.8,
-      vy: 0.08 + Math.random() * 0.14
+    this.windshieldDrops = Array.from({ length: 58 }, () => ({
+      x: 0.08 + Math.random() * 0.84,
+      y: Math.random() * 0.56,
+      r: 1.6 + Math.random() * 3.1,
+      vy: 0.06 + Math.random() * 0.14,
+      vx: (Math.random() - 0.5) * 0.04
     }));
   }
 
@@ -923,8 +1077,14 @@ export class RealLifeRenderer {
       img.decoding = 'async';
       img.onload = () => {
         this.rawImages[key] = img;
-        if (key === 'chase_raw') {
-          this.chaseBase = extractChaseCarCanvas(img);
+        if (key === 'chase_gt') {
+          this.chaseBases.gt = extractChaseCarCanvas(img, 'gt');
+          this.spriteCache.clear();
+        } else if (key === 'chase_muscle') {
+          this.chaseBases.muscle = extractChaseCarCanvas(img, 'muscle');
+          this.spriteCache.clear();
+        } else if (key === 'chase_hyper') {
+          this.chaseBases.hyper = extractChaseCarCanvas(img, 'hyper');
           this.spriteCache.clear();
         } else if (key === 'top_raw') {
           this.topBase = extractTopDownCarCanvas(img);
@@ -949,15 +1109,26 @@ export class RealLifeRenderer {
     this.canvas.width = Math.max(1, Math.floor(this.width * this.dpr));
     this.canvas.height = Math.max(1, Math.floor(this.height * this.dpr));
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.world3d.resize(this.width, this.height, this.dpr);
   }
 
-  getCarSprite(kind: 'chase' | 'top', colorHex: string, isGhost = false): HTMLCanvasElement | null {
-    const base = kind === 'chase' ? this.chaseBase : this.topBase;
+  getCarSprite(
+    kind: 'chase' | 'top',
+    colorHex: string,
+    isGhost = false,
+    carClass: CarClassKey = 'gt',
+    weather = 'sunny'
+  ): HTMLCanvasElement | null {
+    const base =
+      kind === 'top'
+        ? this.topBase
+        : (this.chaseBases[carClass] || this.chaseBases.gt);
     if (!base) return null;
-    const key = `${kind}:${isGhost ? 'ghost' : colorHex}`;
+    const key = `${kind}:${carClass}:${isGhost ? 'ghost' : colorHex}:${weather}`;
     let cached = this.spriteCache.get(key);
     if (!cached) {
-      cached = buildTintedSprite(base, colorHex, isGhost);
+      if (this.spriteCache.size > 64) this.spriteCache.clear();
+      cached = buildTintedSprite(base, colorHex, isGhost, weather);
       this.spriteCache.set(key, cached);
     }
     return cached;
@@ -981,7 +1152,7 @@ export class RealLifeRenderer {
     for (let i = 0; i < this.rainDrops.length; i++) {
       const d = this.rainDrops[i];
       d.y += d.spd * dt;
-      d.x -= d.spd * 0.12 * dt;
+      d.x -= d.spd * 0.14 * dt;
       if (d.y > 1.05) {
         d.y = -0.05;
         d.x = Math.random();
@@ -990,10 +1161,11 @@ export class RealLifeRenderer {
     }
     for (let i = 0; i < this.windshieldDrops.length; i++) {
       const w = this.windshieldDrops[i];
-      w.y += w.vy * dt;
-      if (w.y > 0.62) {
-        w.y = 0.02 + Math.random() * 0.1;
-        w.x = 0.12 + Math.random() * 0.76;
+      w.y -= w.vy * dt * 0.55; // airflow pushes drops up the windshield at speed
+      w.x += w.vx * dt;
+      if (w.y < 0.02 || w.x < 0.04 || w.x > 0.96) {
+        w.y = 0.44 + Math.random() * 0.16;
+        w.x = 0.10 + Math.random() * 0.80;
       }
     }
   }
@@ -1014,10 +1186,11 @@ export class RealLifeRenderer {
     ctx.fillStyle = '#090a0f';
     ctx.fillRect(0, 0, W, H);
 
+    const carClass = getCarClassFromBodyType(carDef?.bodyType);
     const studioKey =
-      carDef.bodyType === 'muscle' || carDef.bodyType === 'viper'
+      carClass === 'muscle'
         ? 'studio_muscle'
-        : carDef.bodyType === 'super' || carDef.bodyType === 'hyper'
+        : carClass === 'hyper'
           ? 'studio_hyper'
           : 'studio_gt';
 
@@ -1026,7 +1199,6 @@ export class RealLifeRenderer {
     const wheels = (custom && custom.wheels) || '5spoke';
     const studioImg = this.getStudioShowcaseImage(studioKey, color);
 
-    // Angle-driven view selection in Garage: default Front 3/4 studio, drag left/right past 0.85 rad to inspect Rear Widebody + Spoiler
     const yawDelta = Math.atan2(Math.sin(orbitYaw - 0.8), Math.cos(orbitYaw - 0.8));
     const rearBlend = !isMenu ? clamp((Math.abs(yawDelta) - 0.75) / 0.45, 0, 1) : 0;
 
@@ -1061,28 +1233,28 @@ export class RealLifeRenderer {
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Rear Garage Angle Showcase (displays painted Rear Widebody + live Spoiler & Wheel accents)
+    // Rear Garage Angle Showcase (displays painted Rear Widebody/Muscle/Hyper + live Spoiler & Floor Reflection)
     if (rearBlend > 0.01) {
       ctx.save();
       ctx.globalAlpha = rearBlend;
       const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, '#0c0f16');
-      bg.addColorStop(0.56, '#141923');
-      bg.addColorStop(0.58, '#1b1f29');
-      bg.addColorStop(1, '#090b10');
+      bg.addColorStop(0, '#0a0d13');
+      bg.addColorStop(0.55, '#131722');
+      bg.addColorStop(0.58, '#1a1e28');
+      bg.addColorStop(1, '#080a0f');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Overhead studio light reflection strip
-      const lg = ctx.createLinearGradient(0, H * 0.08, 0, H * 0.16);
+      // Overhead diffused softbox studio light strip
+      const lg = ctx.createLinearGradient(0, H * 0.07, 0, H * 0.16);
       lg.addColorStop(0, 'rgba(255,255,255,0)');
-      lg.addColorStop(0.5, 'rgba(248,250,252,0.72)');
+      lg.addColorStop(0.5, 'rgba(248,250,252,0.82)');
       lg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = lg;
-      ctx.fillRect(W * 0.26, H * 0.09, W * 0.48, H * 0.045);
+      ctx.fillRect(W * 0.22, H * 0.08, W * 0.56, H * 0.05);
 
       const scaleZoom = clamp(1.35 - (orbitDist - 4.2) * 0.06, 0.75, 1.45);
-      const unitScale = H * 0.17 * scaleZoom;
+      const unitScale = H * 0.175 * scaleZoom;
       this.drawRearCarSprite(
         W * 0.5,
         H * 0.72,
@@ -1095,19 +1267,21 @@ export class RealLifeRenderer {
         0,
         0,
         spoiler,
-        wheels
+        wheels,
+        true,
+        carClass,
+        'sunny'
       );
       ctx.restore();
     }
 
-    // Subtle Forza Autoshow turntable ring on studio floor
     if (!isMenu && rearBlend < 0.99) {
       ctx.save();
       ctx.globalAlpha = 1 - rearBlend;
       const ringGrad = ctx.createRadialGradient(W * 0.5, H * 0.73, W * 0.08, W * 0.5, H * 0.73, W * 0.34);
       ringGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-      ringGrad.addColorStop(0.82, 'rgba(255, 42, 85, 0.14)');
-      ringGrad.addColorStop(0.92, 'rgba(255, 255, 255, 0.18)');
+      ringGrad.addColorStop(0.82, 'rgba(255, 42, 85, 0.12)');
+      ringGrad.addColorStop(0.92, 'rgba(255, 255, 255, 0.16)');
       ringGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = ringGrad;
       ctx.beginPath();
@@ -1116,11 +1290,10 @@ export class RealLifeRenderer {
       ctx.restore();
     }
 
-    // Garage active customization caption (clean unboxed Forza Autoshow typography)
     if (!isMenu) {
       const wheelLabel = wheels === '5spoke' ? '5-SPOKE SPORT' : wheels === 'mesh' ? 'MULTI-SPOKE MESH' : wheels === 'deep' ? 'DEEP DISH DRIFT' : 'CARBON AERO';
       const wingLabel = spoiler === 'none' ? 'STOCK LIP' : spoiler === 'street' ? 'STREET WING' : spoiler === 'gt' ? 'GT CARBON WING' : 'DUCKTAIL';
-      const angleLabel = rearBlend > 0.5 ? 'REAR WIDEBODY' : 'AUTOSHOW 3/4';
+      const angleLabel = rearBlend > 0.5 ? 'REAR STUDIO' : 'AUTOSHOW 3/4';
       ctx.save();
       ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
@@ -1132,10 +1305,9 @@ export class RealLifeRenderer {
       ctx.restore();
     }
 
-    // Weather mood grading + dramatic studio vignette
     if (weather === 'sunset') {
       const sGrad = ctx.createLinearGradient(0, 0, W, H);
-      sGrad.addColorStop(0, 'rgba(255, 92, 53, 0.18)');
+      sGrad.addColorStop(0, 'rgba(255, 112, 67, 0.16)');
       sGrad.addColorStop(1, 'rgba(12, 16, 28, 0.28)');
       ctx.fillStyle = sGrad;
       ctx.fillRect(0, 0, W, H);
@@ -1149,27 +1321,40 @@ export class RealLifeRenderer {
     }
 
     const vig = ctx.createLinearGradient(0, 0, W, 0);
-    vig.addColorStop(0, isMenu ? 'rgba(8, 9, 12, 0.88)' : 'rgba(8, 9, 12, 0.56)');
-    vig.addColorStop(0.45, 'rgba(8, 9, 12, 0.06)');
-    vig.addColorStop(1, 'rgba(8, 9, 12, 0.56)');
+    vig.addColorStop(0, isMenu ? 'rgba(8, 9, 12, 0.88)' : 'rgba(8, 9, 12, 0.52)');
+    vig.addColorStop(0.45, 'rgba(8, 9, 12, 0.04)');
+    vig.addColorStop(1, 'rgba(8, 9, 12, 0.52)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
   }
 
-  drawScreenRain(alpha = 0.45) {
+  drawScreenRain(alpha = 0.28) {
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
     ctx.save();
-    ctx.strokeStyle = `rgba(203, 213, 225, ${alpha})`;
-    ctx.lineWidth = 1.3;
+    // Soft background drizzle layer
+    ctx.strokeStyle = `rgba(210, 226, 244, ${alpha * 0.48})`;
+    ctx.lineWidth = 0.75;
     ctx.beginPath();
-    for (let i = 0; i < this.rainDrops.length; i++) {
+    for (let i = 0; i < this.rainDrops.length; i += 2) {
       const r = this.rainDrops[i];
       const x = r.x * W;
       const y = r.y * H;
       ctx.moveTo(x, y);
-      ctx.lineTo(x - r.len * 0.14, y + r.len);
+      ctx.lineTo(x - r.len * 0.14, y + r.len * 0.78);
+    }
+    ctx.stroke();
+    // Finer foreground rain streaks
+    ctx.strokeStyle = `rgba(226, 238, 252, ${alpha * 0.65})`;
+    ctx.lineWidth = 0.95;
+    ctx.beginPath();
+    for (let i = 1; i < this.rainDrops.length; i += 2) {
+      const r = this.rainDrops[i];
+      const x = r.x * W;
+      const y = r.y * H;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - r.len * 0.2, y + r.len * 1.15);
     }
     ctx.stroke();
     ctx.restore();
@@ -1182,7 +1367,7 @@ export class RealLifeRenderer {
     remotes: Map<string, any>;
     ghostCar: { x: number; z: number; h: number; color: string } | null;
     smokeData: any[];
-    cameraMode: number; // 0 = Real Chase, 1 = Real Cockpit POV, 2 = Aerial Drone 2D
+    cameraMode: number; // 0 = Real Chase, 1 = Real Cockpit POV, 2 = Aerial Drone 3D
     isPhoto: boolean;
     photoFov: number;
     photoTilt: number;
@@ -1197,6 +1382,7 @@ export class RealLifeRenderer {
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
+    const nowSec = performance.now() * 0.001;
 
     ctx.save();
     ctx.fillStyle = '#090b10';
@@ -1209,21 +1395,41 @@ export class RealLifeRenderer {
       ctx.translate(-W * 0.5, -H * 0.5);
     }
 
-    if (params.cameraMode === 2) {
-      this.renderTopDownDrone(params);
-    } else {
-      this.renderRealRoadPerspective(params);
+    // Stamp realistic rubber skid marks into 3D asphalt during drifts / hard braking
+    if (this.world3d.available && !params.isPhoto) {
+      this.skidTick++;
+      if (this.skidTick % 2 === 0) {
+        for (let i = 0; i < params.cars.length; i++) {
+          const c = params.cars[i];
+          if ((c.drifting || (c.braking && Math.abs(c.speed) > 28)) && Math.abs(c.speed) > 10) {
+            this.world3d.addSkidMark(c.x, c.z, c.heading, c.drifting ? 0.85 : 0.45);
+          }
+        }
+      }
     }
 
+    if (params.cameraMode === 2) {
+      this.renderAerialDrone3D(params, nowSec);
+    } else {
+      this.renderPhotorealistic3DChaseOrCockpit(params, nowSec);
+    }
+
+    // Rain atmosphere + refracted cockpit windshield droplets
     if (track.isRain) {
-      this.drawScreenRain(params.cameraMode === 1 ? 0.25 : 0.45);
-      if (params.cameraMode === 1) {
+      this.drawScreenRain(params.cameraMode === 1 ? 0.22 : 0.44);
+      if (params.cameraMode === 1 && !params.isPhoto) {
         ctx.save();
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.38)';
         for (let i = 0; i < this.windshieldDrops.length; i++) {
           const d = this.windshieldDrops[i];
+          const dx = d.x * W;
+          const dy = d.y * H;
+          ctx.fillStyle = 'rgba(226, 238, 252, 0.34)';
           ctx.beginPath();
-          ctx.ellipse(d.x * W, d.y * H, d.r, d.r * 1.45, 0, 0, Math.PI * 2);
+          ctx.ellipse(dx, dy, d.r, d.r * 1.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.beginPath();
+          ctx.arc(dx - d.r * 0.28, dy - d.r * 0.35, Math.max(0.6, d.r * 0.32), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -1233,21 +1439,24 @@ export class RealLifeRenderer {
     ctx.restore();
   }
 
-  private renderRealRoadPerspective(params: {
-    track: TrackWorldData;
-    player: any;
-    cars: any[];
-    remotes: Map<string, any>;
-    ghostCar: { x: number; z: number; h: number; color: string } | null;
-    smokeData: any[];
-    cameraMode: number;
-    isPhoto: boolean;
-    photoFov: number;
-    orbitYaw: number;
-    orbitPitch?: number;
-    orbitDist: number;
-    keys: { brake: boolean; drift: boolean; left: boolean; right: boolean };
-  }) {
+  private renderPhotorealistic3DChaseOrCockpit(
+    params: {
+      track: TrackWorldData;
+      player: any;
+      cars: any[];
+      remotes: Map<string, any>;
+      ghostCar: { x: number; z: number; h: number; color: string } | null;
+      smokeData: any[];
+      cameraMode: number;
+      isPhoto: boolean;
+      photoFov: number;
+      orbitYaw: number;
+      orbitPitch?: number;
+      orbitDist: number;
+      keys: { brake: boolean; drift: boolean; left: boolean; right: boolean };
+    },
+    nowSec: number
+  ) {
     const { track, player, cars, remotes, ghostCar, smokeData, cameraMode } = params;
     const ctx = this.ctx;
     const W = this.width;
@@ -1258,674 +1467,101 @@ export class RealLifeRenderer {
     const isSunset = weather === 'sunset';
     const isCockpit = cameraMode === 1 && !params.isPhoto;
 
-    // 1. TRUE 3D CAMERA POSE (Chase / Cockpit / Photo Orbit)
-    const currentYaw = this.smoothCamYaw ?? player.heading;
-    const nextYaw = dampAngle(currentYaw, player.heading, 16, 1 / 60);
-    this.smoothCamYaw = nextYaw;
-
-    let camX: number;
-    let camZ: number;
-    let camHeight: number;
-    let camYaw: number;
-    let horizonY: number;
-    let fovScale: number;
-    let focalY: number;
-
-    const photoZoom = params.isPhoto ? clamp(52 / Math.max(25, params.photoFov), 0.58, 2.05) : 1.0;
-
-    if (params.isPhoto) {
-      const pitch = clamp(params.orbitPitch ?? 0.25, 0.06, 0.95);
-      const dist = clamp(params.orbitDist, 4.2, 14);
-      camYaw = params.orbitYaw;
-      const horiz = Math.cos(pitch) * dist;
-      camHeight = 0.85 + Math.sin(pitch) * dist;
-      camX = player.x - Math.sin(camYaw) * horiz;
-      camZ = player.z - Math.cos(camYaw) * horiz;
-      horizonY = H * (0.43 + (pitch - 0.25) * 0.24);
-      fovScale = W * 0.80 * photoZoom;
-      focalY = H * 1.18 * photoZoom;
-    } else if (isCockpit) {
-      camYaw = player.heading;
-      camX = player.x + Math.sin(camYaw) * 0.35;
-      camZ = player.z + Math.cos(camYaw) * 0.35;
-      camHeight = 1.38;
-      horizonY = H * 0.41;
-      const isBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
-      const nitroKick = isBoosted ? 1.07 : 1.0;
-      fovScale = W * 0.88 * nitroKick;
-      focalY = H * 1.24 * nitroKick;
-    } else {
-      const driftOffset = clamp((player.latSpeedVisual || 0) * 1.4, -0.07, 0.07);
-      camYaw = nextYaw + driftOffset;
-      const isBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
-      const camDist = isBoosted ? 6.9 : 6.35;
-      camX = player.x - Math.sin(camYaw) * camDist;
-      camZ = player.z - Math.cos(camYaw) * camDist;
-      camHeight = 2.62;
-      horizonY = H * 0.42;
-      const nitroKick = isBoosted ? 1.08 : 1.0;
-      fovScale = W * 0.80 * nitroKick;
-      focalY = H * 1.18 * nitroKick;
-    }
-
-    const camFwdX = Math.sin(camYaw);
-    const camFwdZ = Math.cos(camYaw);
-    const camRightX = -Math.cos(camYaw);
-    const camRightZ = Math.sin(camYaw);
-
-    const toCam = (wx: number, wz: number): CamPt3 => {
-      const dx = wx - camX;
-      const dz = wz - camZ;
-      return {
-        x: dx * camRightX + dz * camRightZ,
-        z: dx * camFwdX + dz * camFwdZ
-      };
-    };
-
-    const projectPt = (cx: number, cy: number, cz: number) => ({
-      sx: W * 0.5 + (cx / cz) * fovScale,
-      sy: horizonY + ((camHeight - cy) / cz) * focalY
-    });
-
-    // 2. REAL-LIFE PHOTOGRAPHIC HORIZON BACKDROP (Seam-free 360° pan)
     const bgKey =
       track.def.theme === 'desert' ? 'bg_desert'
         : track.def.theme === 'mountain' ? 'bg_mountain'
           : track.def.theme === 'coastal' ? 'bg_coastal' : 'bg_city';
-    const bgImg = this.rawImages[bgKey];
+    const bgImg = this.rawImages[bgKey] || null;
 
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 12);
-    if (isNight) {
-      skyGrad.addColorStop(0, '#020617');
-      skyGrad.addColorStop(1, '#0f172a');
-    } else if (isRain) {
-      skyGrad.addColorStop(0, '#1e293b');
-      skyGrad.addColorStop(1, '#475569');
-    } else if (isSunset) {
-      skyGrad.addColorStop(0, '#1e1b4b');
-      skyGrad.addColorStop(0.55, '#9d174d');
-      skyGrad.addColorStop(1, '#fb923c');
+    // 1. TRUE 3D CAMERA POSE (Dynamic speed FOV + weight transfer + smooth corner follow)
+    const currentYaw = this.smoothCamYaw ?? player.heading;
+    const nextYaw = dampAngle(currentYaw, player.heading, 14, 1 / 60);
+    this.smoothCamYaw = nextYaw;
+
+    const isBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
+    const speedNorm = clamp(Math.abs(player.speed || 0) / 86, 0, 1);
+    const targetFov = params.isPhoto
+      ? clamp(params.photoFov, 26, 86)
+      : isCockpit
+        ? 56 + speedNorm * 8 + (isBoosted ? 6 : 0)
+        : 52 + speedNorm * 9 + (isBoosted ? 7 : 0);
+    this.smoothFov = damp(this.smoothFov, targetFov, 7, 1 / 60);
+
+    const targetRoll = params.isPhoto
+      ? 0
+      : clamp((player.latSpeedVisual || 0) * 0.42 + (params.keys.right ? -0.012 : params.keys.left ? 0.012 : 0), -0.03, 0.03);
+    this.smoothRoll = damp(this.smoothRoll, targetRoll, 9, 1 / 60);
+
+    let camX: number;
+    let camY: number;
+    let camZ: number;
+    let lookX: number;
+    let lookY: number;
+    let lookZ: number;
+    let camYaw: number;
+
+    if (params.isPhoto) {
+      const pitch = clamp(params.orbitPitch ?? 0.22, 0.05, 0.95);
+      const dist = clamp(params.orbitDist, 4.2, 16);
+      camYaw = params.orbitYaw;
+      const horiz = Math.cos(pitch) * dist;
+      camY = 0.85 + Math.sin(pitch) * dist;
+      camX = player.x - Math.sin(camYaw) * horiz;
+      camZ = player.z - Math.cos(camYaw) * horiz;
+      lookX = player.x;
+      lookY = 0.95;
+      lookZ = player.z;
+    } else if (isCockpit) {
+      camYaw = player.heading;
+      const roadVib = Math.sin(nowSec * 36) * Math.min(0.025, speedNorm * 0.025);
+      camX = player.x + Math.sin(camYaw) * 0.55;
+      camZ = player.z + Math.cos(camYaw) * 0.55;
+      camY = 1.54 + roadVib;
+      lookX = camX + Math.sin(camYaw) * 42;
+      lookY = 0.65;
+      lookZ = camZ + Math.cos(camYaw) * 42;
     } else {
-      skyGrad.addColorStop(0, '#1d4ed8');
-      skyGrad.addColorStop(1, '#bae6fd');
-    }
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, W, horizonY + 14);
-
-    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-      const skyH = Math.max(80, horizonY + 32);
-      const scale = Math.max(W / bgImg.naturalWidth, skyH / (bgImg.naturalHeight * 0.62));
-      const tileW = bgImg.naturalWidth * scale;
-      const tileH = bgImg.naturalHeight * scale;
-      const doubleW = tileW * 2;
-      const panRatio = (((-camYaw / (Math.PI * 2)) % 1) + 1) % 1;
-      const offsetX = -panRatio * doubleW;
-      const drawY = horizonY + 18 - tileH * 0.56;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, W, horizonY + 16);
-      ctx.clip();
-      ctx.globalAlpha = isNight ? 0.44 : isRain ? 0.68 : 0.95;
-
-      for (let x = offsetX; x < W; x += doubleW) {
-        ctx.drawImage(bgImg, x, drawY, tileW, tileH);
-        ctx.save();
-        ctx.translate(x + doubleW, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(bgImg, 0, drawY, tileW, tileH);
-        ctx.restore();
-      }
-      ctx.restore();
+      const driftOffset = clamp((player.latSpeedVisual || 0) * 1.6, -0.09, 0.09);
+      camYaw = nextYaw + driftOffset;
+      const camDist = 6.2 + speedNorm * 0.45 + (isBoosted ? 0.55 : 0);
+      const roadVib = Math.sin(nowSec * 32) * Math.min(0.03, speedNorm * 0.03);
+      camX = player.x - Math.sin(camYaw) * camDist;
+      camZ = player.z - Math.cos(camYaw) * camDist;
+      camY = 2.38 + roadVib;
+      lookX = player.x + Math.sin(camYaw) * 28;
+      lookY = 1.25;
+      lookZ = player.z + Math.cos(camYaw) * 28;
     }
 
-    // Horizon atmospheric haze + Forza solar bloom
-    const hazeGrad = ctx.createLinearGradient(0, horizonY - 52, 0, horizonY + 22);
-    hazeGrad.addColorStop(0, 'rgba(0,0,0,0)');
-    hazeGrad.addColorStop(
-      1,
-      isNight ? 'rgba(11, 18, 32, 0.90)' : isRain ? 'rgba(71, 85, 105, 0.82)' : isSunset ? 'rgba(220, 115, 88, 0.64)' : 'rgba(199, 223, 247, 0.58)'
-    );
-    ctx.fillStyle = hazeGrad;
-    ctx.fillRect(0, horizonY - 52, W, 76);
-
-    if (!isNight && !isRain) {
-      const sunYaw = 0.72;
-      let sunDelta = sunYaw - camYaw;
-      while (sunDelta > Math.PI) sunDelta -= Math.PI * 2;
-      while (sunDelta < -Math.PI) sunDelta += Math.PI * 2;
-      if (Math.abs(sunDelta) < 1.15) {
-        const sunX = W * 0.5 + Math.tan(sunDelta) * fovScale * 0.65;
-        const sunY = horizonY - (isSunset ? H * 0.055 : H * 0.14);
-        const sunR = Math.max(120, W * (isSunset ? 0.28 : 0.22));
-        const sunGrad = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, sunR);
-        sunGrad.addColorStop(0, isSunset ? 'rgba(255, 243, 214, 0.72)' : 'rgba(255, 252, 240, 0.55)');
-        sunGrad.addColorStop(0.22, isSunset ? 'rgba(251, 146, 60, 0.34)' : 'rgba(253, 224, 71, 0.18)');
-        sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = sunGrad;
-        ctx.beginPath();
-        ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // 3. PERSPECTIVE TERRAIN GROUND BASE
-    const groundGrad = ctx.createLinearGradient(0, horizonY, 0, H);
-    if (isNight) {
-      groundGrad.addColorStop(0, '#0a0f18');
-      groundGrad.addColorStop(1, '#06090f');
-    } else if (track.def.theme === 'desert') {
-      groundGrad.addColorStop(0, isSunset ? '#733d21' : '#8e512d');
-      groundGrad.addColorStop(1, isSunset ? '#592e18' : '#733e21');
-    } else if (track.def.theme === 'city') {
-      groundGrad.addColorStop(0, '#181c24');
-      groundGrad.addColorStop(1, '#11141b');
-    } else {
-      groundGrad.addColorStop(0, '#1f3623');
-      groundGrad.addColorStop(1, '#142618');
-    }
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, horizonY, W, H - horizonY);
-
-    // Coastal ocean bay on horizon when looking North
-    if (track.def.theme === 'coastal' && Math.cos(camYaw) < 0.35) {
-      const bayTop = horizonY;
-      const bayBottom = horizonY + (H - horizonY) * 0.14;
-      const bayGrad = ctx.createLinearGradient(0, bayTop, 0, bayBottom);
-      bayGrad.addColorStop(0, isNight ? 'rgba(7, 25, 45, 0.7)' : 'rgba(14, 116, 144, 0.45)');
-      bayGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = bayGrad;
-      ctx.fillRect(0, bayTop, W, bayBottom - bayTop);
-    }
-
-    // 4. TRUE 3D CAMERA-SPACE ROAD RENDERING (Near-Plane Clipped + Depth Sorted)
-    const samps = track.samples;
-    const N = track.sampleCount;
-    const halfW = track.halfW;
-    const shoulder = track.shoulder;
-    const curbW = halfW * 0.11;
-    const lineW = Math.max(0.28, halfW * 0.032);
-    const Z_NEAR = 0.85;
-    const MAX_DIST = 310;
-    const MAX_DIST2 = MAX_DIST * MAX_DIST;
-
-    interface RoadQuad {
-      idx: number;
-      midZ: number;
-      a: TrackSample;
-      b: TrackSample;
-    }
-
-    const visibleQuads: RoadQuad[] = [];
-    for (let i = 0; i < N; i++) {
-      const a = samps[i];
-      const b = samps[(i + 1) % N];
-      const d2a = (a.pos.x - camX) ** 2 + (a.pos.z - camZ) ** 2;
-      const d2b = (b.pos.x - camX) ** 2 + (b.pos.z - camZ) ** 2;
-      if (d2a > MAX_DIST2 && d2b > MAX_DIST2) continue;
-
-      const caZ = (a.pos.x - camX) * camFwdX + (a.pos.z - camZ) * camFwdZ;
-      const cbZ = (b.pos.x - camX) * camFwdX + (b.pos.z - camZ) * camFwdZ;
-      if (caZ < -12 && cbZ < -12) continue;
-      visibleQuads.push({ idx: i, midZ: (caZ + cbZ) * 0.5, a, b });
-    }
-
-    visibleQuads.sort((q1, q2) => q2.midZ - q1.midZ);
-
-    const drawClippedRibbon = (
-      a: TrackSample,
-      b: TrackSample,
-      latLeft: number,
-      latRight: number,
-      fillStyle: string
-    ) => {
-      const poly: CamPt3[] = [
-        toCam(a.pos.x + a.right.x * latLeft, a.pos.z + a.right.z * latLeft),
-        toCam(a.pos.x + a.right.x * latRight, a.pos.z + a.right.z * latRight),
-        toCam(b.pos.x + b.right.x * latRight, b.pos.z + b.right.z * latRight),
-        toCam(b.pos.x + b.right.x * latLeft, b.pos.z + b.right.z * latLeft)
-      ];
-      const clipped = clipPolygonNearZ(poly, Z_NEAR);
-      if (clipped.length < 3) return;
-      ctx.fillStyle = fillStyle;
-      ctx.beginPath();
-      for (let k = 0; k < clipped.length; k++) {
-        const pt = projectPt(clipped[k].x, 0, clipped[k].z);
-        if (k === 0) ctx.moveTo(pt.sx, pt.sy);
-        else ctx.lineTo(pt.sx, pt.sy);
-      }
-      ctx.closePath();
-      ctx.fill();
-    };
-
-    for (let qi = 0; qi < visibleQuads.length; qi++) {
-      const q = visibleQuads[qi];
-      const { a, b, idx } = q;
-      const stripBand = Math.floor(idx / 2) % 2 === 0;
-      const fogT = clamp((q.midZ - 45) / 245, 0, 0.72);
-
-      // Shoulder / Guardrail base
-      drawClippedRibbon(a, b, -halfW - shoulder, halfW + shoulder, stripBand ? '#475569' : '#334155');
-
-      // Left & Right Curbs
-      const curbCol = stripBand ? track.def.curbColors[0] : track.def.curbColors[1];
-      drawClippedRibbon(a, b, -halfW - curbW, -halfW, curbCol);
-      drawClippedRibbon(a, b, halfW, halfW + curbW, curbCol);
-
-      // Asphalt surface + subtle rubberized racing groove
-      const asphaltCol = isRain
-        ? (stripBand ? '#181e28' : '#141922')
-        : isNight
-          ? (stripBand ? '#151821' : '#12151d')
-          : (stripBand ? '#272b35' : '#222630');
-      drawClippedRibbon(a, b, -halfW, halfW, asphaltCol);
-      drawClippedRibbon(a, b, -halfW * 0.42, halfW * 0.42, 'rgba(8, 10, 14, 0.22)');
-
-      // Rain wet specular streak
-      if (isRain && stripBand) {
-        drawClippedRibbon(a, b, -halfW * 0.52, halfW * 0.52, 'rgba(148, 163, 184, 0.11)');
-      }
-
-      // Forza-style Dynamic Driving Line & Braking Zones (Green -> Amber -> Red before corners)
-      const peakCurv = Math.max(
-        a.curvature,
-        samps[(idx + 4) % N].curvature,
-        samps[(idx + 8) % N].curvature * 0.9
+    // 2. RENDER PHOTOREALISTIC 3D WEBGL PBR WORLD
+    if (this.world3d.available) {
+      this.world3d.ensureTrackBuilt(track, bgImg);
+      this.world3d.renderWorld(
+        track,
+        { camX, camY, camZ, lookX, lookY, lookZ, fovDeg: this.smoothFov, rollRad: this.smoothRoll },
+        player.x,
+        player.z,
+        player.heading,
+        nowSec
       );
-      if (stripBand && q.midZ < 175) {
-        const apexBias = clamp(-samps[(idx + 3) % N].signedCurvature * halfW * 0.35, -halfW * 0.32, halfW * 0.32);
-        const lineHalf = Math.max(0.45, halfW * 0.085);
-        const drivingLineCol = peakCurv >= 0.44
-          ? 'rgba(239, 68, 68, 0.72)'
-          : peakCurv >= 0.22
-            ? 'rgba(245, 158, 11, 0.54)'
-            : 'rgba(16, 185, 129, 0.28)';
-        drawClippedRibbon(a, b, apexBias - lineHalf, apexBias + lineHalf, drivingLineCol);
-      }
-
-      // Green Pit Repair Lane at s in [0.89, 0.95]
-      const sFrac = idx / N;
-      if (Math.abs(sFrac - track.pitS) < 0.032) {
-        drawClippedRibbon(a, b, halfW * 0.56, halfW * 0.96, 'rgba(16, 185, 129, 0.45)');
-      }
-
-      // Crisp white FIA track-limit lines
-      drawClippedRibbon(a, b, -halfW + lineW * 0.6, -halfW + lineW * 1.6, 'rgba(248, 250, 252, 0.78)');
-      drawClippedRibbon(a, b, halfW - lineW * 1.6, halfW - lineW * 0.6, 'rgba(248, 250, 252, 0.78)');
-
-      // Checkered Start / Finish line
-      if (idx <= 1 || idx >= N - 2) {
-        const sqCount = 12;
-        for (let sq = 0; sq < sqCount; sq++) {
-          const l0 = -halfW + (sq / sqCount) * halfW * 2;
-          const l1 = -halfW + ((sq + 1) / sqCount) * halfW * 2;
-          drawClippedRibbon(a, b, l0, l1, (sq + idx) % 2 === 0 ? '#f8fafc' : '#09090b');
-        }
-      }
-
-      // Atmospheric haze on distant asphalt
-      if (fogT > 0.12) {
-        const fogCol = isNight
-          ? `rgba(11, 18, 32, ${fogT * 0.55})`
-          : isSunset
-            ? `rgba(194, 106, 90, ${fogT * 0.36})`
-            : `rgba(186, 210, 235, ${fogT * 0.34})`;
-        drawClippedRibbon(a, b, -halfW - shoulder, halfW + shoulder, fogCol);
-      }
+      ctx.drawImage(this.world3d.renderer.domElement, 0, 0, W, H);
     }
 
-    // 4B. FLUSH ON-TRACK BOOST PADS (Glowing neon speed strips + animated chevrons)
-    const nowSec = performance.now() * 0.001;
-    const drawWorldFlatPoly = (pts: Vec2[], yHeight: number, fillStyle: string) => {
-      const camPoly = pts.map((p) => toCam(p.x, p.z));
-      const clipped = clipPolygonNearZ(camPoly, Z_NEAR);
-      if (clipped.length < 3) return;
-      ctx.fillStyle = fillStyle;
-      ctx.beginPath();
-      for (let k = 0; k < clipped.length; k++) {
-        const pt = projectPt(clipped[k].x, yHeight, clipped[k].z);
-        if (k === 0) ctx.moveTo(pt.sx, pt.sy);
-        else ctx.lineTo(pt.sx, pt.sy);
-      }
-      ctx.closePath();
-      ctx.fill();
-    };
-
-    if (track.boostPads && track.boostPads.length) {
-      for (let i = 0; i < track.boostPads.length; i++) {
-        const pad = track.boostPads[i];
-        const cp = toCam(pad.x, pad.z);
-        if (cp.z < -8 || cp.z > 210) continue;
-        const hw = pad.w * 0.5;
-        const hl = pad.len * 0.5;
-        const flashBoost = clamp(pad.activeFlash || 0, 0, 1);
-
-        const padPt = (u: number, v: number): Vec2 => ({
-          x: pad.x + pad.rx * u + pad.tx * v,
-          z: pad.z + pad.rz * u + pad.tz * v
-        });
-
-        // Outer neon cyan glow rim
-        drawWorldFlatPoly(
-          [padPt(-hw - 0.25, -hl - 0.25), padPt(hw + 0.25, -hl - 0.25), padPt(hw + 0.25, hl + 0.25), padPt(-hw - 0.25, hl + 0.25)],
-          0.02,
-          `rgba(0, 229, 255, ${0.42 + flashBoost * 0.45})`
-        );
-        // Dark metallic pad plate
-        drawWorldFlatPoly(
-          [padPt(-hw, -hl), padPt(hw, -hl), padPt(hw, hl), padPt(-hw, hl)],
-          0.03,
-          'rgba(8, 22, 42, 0.92)'
-        );
-        // Three forward-scrolling glowing chevrons
-        for (let c = 0; c < 3; c++) {
-          const pulse = 0.5 + 0.5 * Math.sin(nowSec * 9 - c * 1.45);
-          const vBase = -hl * 0.62 + c * (pad.len * 0.28);
-          const chevDepth = pad.len * 0.16;
-          const chevThick = 0.45;
-          const chevCol = flashBoost > 0.1
-            ? `rgba(224, 242, 254, ${0.85 + flashBoost * 0.15})`
-            : `rgba(${Math.round(40 + pulse * 180)}, ${Math.round(225 + pulse * 30)}, 255, ${0.58 + pulse * 0.42})`;
-
-          // Left chevron wing
-          drawWorldFlatPoly(
-            [
-              padPt(-hw * 0.78, vBase - chevThick),
-              padPt(0, vBase + chevDepth - chevThick),
-              padPt(0, vBase + chevDepth + chevThick),
-              padPt(-hw * 0.78, vBase + chevThick)
-            ],
-            0.04,
-            chevCol
-          );
-          // Right chevron wing
-          drawWorldFlatPoly(
-            [
-              padPt(0, vBase + chevDepth - chevThick),
-              padPt(hw * 0.78, vBase - chevThick),
-              padPt(hw * 0.78, vBase + chevThick),
-              padPt(0, vBase + chevDepth + chevThick)
-            ],
-            0.04,
-            chevCol
-          );
-        }
-      }
-    }
-
-    // 5. WORLD-SPACE PROPS, START GANTRY, COINS, OPPONENTS & SMOKE (ALL TRUE 3D CAMERA PROJECTED)
+    // 3. COMPOSITE PHOTOREALISTIC CARS & VOLUMETRIC SMOKE / RAIN SPRAY IN EXACT 3D CAMERA SPACE
     const drawList: Array<{ z: number; fn: () => void }> = [];
 
-    // Start / Finish Gantry Pillars
-    const st = samps[0];
-    const gL = toCam(st.pos.x - st.right.x * (halfW + 1.4), st.pos.z - st.right.z * (halfW + 1.4));
-    const gR = toCam(st.pos.x + st.right.x * (halfW + 1.4), st.pos.z + st.right.z * (halfW + 1.4));
-    if (gL.z > 1.2 && gR.z > 1.2 && gL.z < 260) {
-      const midZ = (gL.z + gR.z) * 0.5;
-      drawList.push({
-        z: midZ,
-        fn: () => {
-          const pL = projectPt(gL.x, 0, gL.z);
-          const pR = projectPt(gR.x, 0, gR.z);
-          const topL = projectPt(gL.x, 7.8, gL.z);
-          const topR = projectPt(gR.x, 7.8, gR.z);
-          const pilW = Math.max(4, (fovScale / midZ) * 0.95);
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(pL.sx - pilW * 0.5, topL.sy, pilW, pL.sy - topL.sy);
-          ctx.fillRect(pR.sx - pilW * 0.5, topR.sy, pilW, pR.sy - topR.sy);
-          const barH = Math.max(8, (focalY / midZ) * 1.7);
-          ctx.fillStyle = '#181b24';
-          ctx.beginPath();
-          ctx.moveTo(topL.sx - pilW * 0.6, topL.sy);
-          ctx.lineTo(topR.sx + pilW * 0.6, topR.sy);
-          ctx.lineTo(topR.sx + pilW * 0.6, topR.sy + barH);
-          ctx.lineTo(topL.sx - pilW * 0.6, topL.sy + barH);
-          ctx.closePath();
-          ctx.fill();
-          if (barH > 14) {
-            const midX = (topL.sx + topR.sx) * 0.5;
-            const midY = (topL.sy + topR.sy) * 0.5 + barH * 0.5;
-            ctx.fillStyle = '#f59e0b';
-            ctx.font = `800 ${Math.max(9, Math.round(barH * 0.62))}px system-ui, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('RUSH RACING', midX, midY);
-          }
-        }
-      });
-    }
-
-    // Roadside Props (buildings, trees, mesas, lamps, traffic lights, grandstands)
-    for (let i = 0; i < track.props.length; i++) {
-      const pr = track.props[i];
-      const cp = toCam(pr.x, pr.z);
-      if (cp.z < 1.8 || cp.z > 275) continue;
-      const basePt = projectPt(cp.x, 0, cp.z);
-      const pw = Math.max(2, (pr.w / cp.z) * fovScale);
-      const ph = Math.max(4, (pr.h / cp.z) * focalY);
-      if (basePt.sx + pw < -60 || basePt.sx - pw > W + 60) continue;
-
-      drawList.push({
-        z: cp.z,
-        fn: () => {
-          const px = basePt.sx;
-          const py = basePt.sy;
-          if (pr.kind === 'lamp') {
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(px - Math.max(1, pw * 0.25), py - ph, Math.max(2, pw * 0.5), ph);
-            ctx.fillStyle = pr.accent || '#fde68a';
-            const br = Math.max(2, pw * 0.7);
-            ctx.beginPath();
-            ctx.arc(px, py - ph, br, 0, Math.PI * 2);
-            ctx.fill();
-            if (isNight || isSunset) {
-              const halo = ctx.createRadialGradient(px, py - ph, 1, px, py - ph, br * 5.5);
-              halo.addColorStop(0, 'rgba(253, 230, 138, 0.35)');
-              halo.addColorStop(1, 'rgba(253, 230, 138, 0)');
-              ctx.fillStyle = halo;
-              ctx.beginPath();
-              ctx.arc(px, py - ph, br * 5.5, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          } else if (pr.kind === 'traffic') {
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(px - pw * 0.18, py - ph, Math.max(2, pw * 0.36), ph);
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(px - pw * 0.6, py - ph, pw * 1.2, ph * 0.26);
-            ctx.fillStyle = pr.accent || '#22c55e';
-            ctx.beginPath();
-            ctx.arc(px, py - ph * 0.87, Math.max(2, pw * 0.28), 0, Math.PI * 2);
-            ctx.fill();
-          } else if (pr.kind === 'tree') {
-            ctx.fillStyle = '#4a3525';
-            ctx.fillRect(px - pw * 0.1, py - ph * 0.35, Math.max(2, pw * 0.2), ph * 0.35);
-            ctx.fillStyle = isNight ? '#0d2617' : pr.color;
-            ctx.beginPath();
-            ctx.moveTo(px, py - ph);
-            ctx.lineTo(px - pw * 0.55, py - ph * 0.25);
-            ctx.lineTo(px + pw * 0.55, py - ph * 0.25);
-            ctx.closePath();
-            ctx.fill();
-          } else if (pr.kind === 'building' || pr.kind === 'stand') {
-            ctx.fillStyle = isNight ? '#111827' : pr.color;
-            ctx.fillRect(px - pw * 0.5, py - ph, pw, ph);
-            if (pr.kind === 'building' && (isNight || isSunset) && pw > 14) {
-              ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
-              const cols = Math.max(2, Math.floor(pw / 10));
-              const rows = Math.max(3, Math.floor(ph / 14));
-              for (let r = 1; r < rows; r += 2) {
-                for (let c = 0; c < cols; c++) {
-                  if ((r + c) % 2 === 0) {
-                    ctx.fillRect(px - pw * 0.42 + c * ((pw * 0.84) / cols), py - ph + r * (ph / rows), pw * 0.12, ph * 0.04);
-                  }
-                }
-              }
-            }
-          } else if (pr.kind === 'mesa') {
-            ctx.fillStyle = isNight ? '#2b160e' : pr.color;
-            ctx.beginPath();
-            ctx.moveTo(px - pw * 0.5, py);
-            ctx.lineTo(px - pw * 0.32, py - ph);
-            ctx.lineTo(px + pw * 0.32, py - ph);
-            ctx.lineTo(px + pw * 0.5, py);
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-      });
-    }
-
-    // Track Hazards (cones, tire stacks, barrels, rock piles)
-    for (let i = 0; i < track.hazards.length; i++) {
-      const hz = track.hazards[i];
-      const cp = toCam(hz.x, hz.z);
-      if (cp.z < 2.2 || cp.z > 190) continue;
-      const basePt = projectPt(cp.x, 0, cp.z);
-      const pw = Math.max(2, (hz.w / cp.z) * fovScale);
-      const ph = Math.max(3, (hz.h / cp.z) * focalY);
-      if (basePt.sx + pw < -40 || basePt.sx - pw > W + 40) continue;
-
-      drawList.push({
-        z: cp.z,
-        fn: () => {
-          const px = basePt.sx;
-          const py = basePt.sy;
-          if (hz.kind === 'cone') {
-            ctx.fillStyle = '#ea580c';
-            ctx.beginPath();
-            ctx.moveTo(px, py - ph);
-            ctx.lineTo(px - pw * 0.5, py);
-            ctx.lineTo(px + pw * 0.5, py);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(px - pw * 0.3, py - ph * 0.55, pw * 0.6, Math.max(1.5, ph * 0.16));
-          } else if (hz.kind === 'tires') {
-            const tiers = 3;
-            for (let tI = 0; tI < tiers; tI++) {
-              const tW = pw * (1 - tI * 0.16);
-              const tH = ph / tiers;
-              ctx.fillStyle = tI % 2 === 0 ? '#1c1917' : '#27272a';
-              ctx.beginPath();
-              ctx.ellipse(px, py - tH * (tI + 0.5), tW * 0.5, tH * 0.55, 0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          } else if (hz.kind === 'barrel') {
-            ctx.fillStyle = '#ea580c';
-            ctx.fillRect(px - pw * 0.5, py - ph, pw, ph);
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(px - pw * 0.5, py - ph * 0.62, pw, Math.max(1.5, ph * 0.16));
-            ctx.fillStyle = '#9a3412';
-            ctx.beginPath();
-            ctx.ellipse(px, py - ph, pw * 0.5, ph * 0.1, 0, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (hz.kind === 'rockpile') {
-            const rocks = [[-0.3, 0.62, 0.45], [0.25, 0.85, 0.36], [0.02, 1, 0.3]];
-            for (const [ox, oScale, oy] of rocks) {
-              ctx.fillStyle = `rgb(${100 + ox * 20 | 0}, ${104 + ox * 18 | 0}, ${112 + ox * 16 | 0})`;
-              ctx.beginPath();
-              ctx.ellipse(px + pw * ox, py - ph * oy * 0.55, pw * oScale * 0.5, ph * oScale * 0.5, 0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        }
-      });
-    }
-
-    // Floating Spinning Coin Pickups
-    if (track.coinPickups && track.coinPickups.length) {
-      for (let i = 0; i < track.coinPickups.length; i++) {
-        const coin = track.coinPickups[i];
-        if (coin.collected) continue;
-        const cp = toCam(coin.x, coin.z);
-        if (cp.z < 1.8 || cp.z > 200) continue;
-        const bobY = 0.98 + Math.sin(nowSec * 3.8 + coin.phase) * 0.18;
-        const coinPt = projectPt(cp.x, bobY, cp.z);
-        const groundPt = projectPt(cp.x, 0, cp.z);
-        const rad = Math.max(4, (0.72 / cp.z) * fovScale);
-        if (coinPt.sx + rad < -40 || coinPt.sx - rad > W + 40) continue;
-
-        drawList.push({
-          z: cp.z,
-          fn: () => {
-            const spin = Math.cos(nowSec * 3.6 + coin.phase);
-            const rx = Math.max(rad * 0.18, Math.abs(spin) * rad);
-
-            // Ground shadow & subtle golden reflection
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-            ctx.beginPath();
-            ctx.ellipse(groundPt.sx, groundPt.sy, rad * 0.72, Math.max(1.5, rad * 0.22), 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Outer golden glow
-            const glow = ctx.createRadialGradient(coinPt.sx, coinPt.sy, rad * 0.1, coinPt.sx, coinPt.sy, rad * 1.9);
-            glow.addColorStop(0, 'rgba(251, 191, 36, 0.42)');
-            glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-            ctx.fillStyle = glow;
-            ctx.beginPath();
-            ctx.arc(coinPt.sx, coinPt.sy, rad * 1.9, 0, Math.PI * 2);
-            ctx.fill();
-
-            // 3D rim thickness when edge-on
-            const thickness = (1 - Math.abs(spin)) * rad * 0.28;
-            if (thickness > 0.6) {
-              ctx.fillStyle = '#b45309';
-              ctx.beginPath();
-              ctx.ellipse(coinPt.sx + (spin >= 0 ? -thickness : thickness), coinPt.sy, rx, rad, 0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            // Main gold coin face
-            const faceGrad = ctx.createLinearGradient(coinPt.sx - rx, coinPt.sy - rad, coinPt.sx + rx, coinPt.sy + rad);
-            faceGrad.addColorStop(0, '#fef08a');
-            faceGrad.addColorStop(0.45, '#f59e0b');
-            faceGrad.addColorStop(1, '#b45309');
-            ctx.fillStyle = faceGrad;
-            ctx.beginPath();
-            ctx.ellipse(coinPt.sx, coinPt.sy, rx, rad, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = '#fde047';
-            ctx.lineWidth = Math.max(1, rad * 0.12);
-            ctx.stroke();
-
-            if (rx > rad * 0.42 && rad > 7) {
-              ctx.strokeStyle = 'rgba(146, 64, 14, 0.55)';
-              ctx.lineWidth = Math.max(1, rad * 0.08);
-              ctx.beginPath();
-              ctx.ellipse(coinPt.sx, coinPt.sy, rx * 0.72, rad * 0.72, 0, 0, Math.PI * 2);
-              ctx.stroke();
-
-              if (rad > 11) {
-                ctx.fillStyle = '#78350f';
-                ctx.font = `900 ${Math.round(rad * 0.92)}px system-ui, sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.save();
-                ctx.translate(coinPt.sx, coinPt.sy + 0.5);
-                ctx.scale(Math.max(0.28, Math.abs(spin)), 1);
-                ctx.fillText('$', 0, 0);
-                ctx.restore();
-              }
-            }
-          }
-        });
-      }
-    }
-
-    // Collect Opponent Cars (AI + Online Remotes + Ghost),
     const oppList: Array<{
       x: number;
       z: number;
       h: number;
       color: string;
       name: string;
+      carClass: CarClassKey;
       isGhost?: boolean;
       braking?: boolean;
       nitroActive?: boolean;
+      drifting?: boolean;
+      speed?: number;
       showTag?: boolean;
       spoiler?: string;
       wheels?: string;
@@ -1940,12 +1576,15 @@ export class RealLifeRenderer {
         h: c.heading,
         color: c.colorHex || c.carDef.defaultColor,
         name: c.name,
+        carClass: getCarClassFromBodyType(c.carDef?.bodyType),
         braking: c.braking,
         nitroActive: Boolean(c.nitroActive || (c.boostPadTimer || 0) > 0),
+        drifting: Boolean(c.drifting),
+        speed: Math.abs(c.speed || 0),
         showTag: false,
         spoiler: c.spoiler || 'street',
         wheels: c.wheels || '5spoke',
-        roll: clamp(c.latSpeedVisual || 0, -0.04, 0.04)
+        roll: clamp(c.latSpeedVisual || 0, -0.045, 0.045)
       });
     });
 
@@ -1956,12 +1595,15 @@ export class RealLifeRenderer {
         h: r.heading,
         color: r.colorHex || r.carDef.defaultColor,
         name: r.name,
+        carClass: getCarClassFromBodyType(r.carDef?.bodyType),
         braking: r.braking,
         nitroActive: r.nitroActive,
+        drifting: Boolean(r.drifting),
+        speed: 45,
         showTag: true,
         spoiler: r.spoiler || 'street',
         wheels: r.wheels || '5spoke',
-        roll: clamp((r.targetSteer || 0) * 0.04, -0.04, 0.04)
+        roll: clamp((r.targetSteer || 0) * 0.045, -0.045, 0.045)
       });
     });
 
@@ -1972,11 +1614,11 @@ export class RealLifeRenderer {
         h: ghostCar.h,
         color: '#06b6d4',
         name: 'GHOST',
+        carClass: getCarClassFromBodyType(player.carDef?.bodyType),
         isGhost: true
       });
     }
 
-    // In Photo Mode, also project the player car through the world camera so orbiting works smoothly
     if (params.isPhoto) {
       oppList.push({
         x: player.x,
@@ -1984,60 +1626,78 @@ export class RealLifeRenderer {
         h: player.heading,
         color: player.colorHex || player.carDef.defaultColor,
         name: '',
+        carClass: getCarClassFromBodyType(player.carDef?.bodyType),
         braking: params.keys.brake || params.keys.drift,
-        nitroActive: Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
+        nitroActive: isBoosted,
+        drifting: Boolean(player.drifting),
+        speed: Math.abs(player.speed || 0),
         spoiler: player.spoiler || 'street',
         wheels: player.wheels || '5spoke',
-        roll: clamp(player.latSpeedVisual || 0, -0.04, 0.04)
+        roll: clamp(player.latSpeedVisual || 0, -0.045, 0.045)
       });
     }
 
-    oppList.forEach((opp) => {
-      const cp = toCam(opp.x, opp.z);
-      if (cp.z < 1.6 || cp.z > 240) return;
-      const pt = projectPt(cp.x, 0, cp.z);
-      const scale = fovScale / cp.z;
-      if (pt.sx < -220 || pt.sx > W + 220) return;
+    for (let i = 0; i < oppList.length; i++) {
+      const opp = oppList[i];
+      const proj = this.world3d.projectWorldPoint(opp.x, 0, opp.z);
+      if (!proj.visible || proj.depth > 250 || proj.sx < -280 || proj.sx > W + 280) continue;
 
       let yawDiff = opp.h - camYaw;
       while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
       while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
 
+      // Distance atmospheric haze matching 3D fog
+      const fogFade = clamp((proj.depth - 55) / 210, 0, 0.55);
+
       drawList.push({
-        z: cp.z,
-        fn: () =>
+        z: proj.depth,
+        fn: () => {
+          // Wet rain tire spray mist behind moving opponent cars
+          if (isRain && !opp.isGhost && (opp.speed || 0) > 18 && proj.depth < 95) {
+            this.drawRainSpray(proj.sx, proj.sy, proj.scalePxPerMeter, clamp((opp.speed || 0) / 70, 0.2, 1));
+          }
+          ctx.save();
+          if (fogFade > 0.02) ctx.globalAlpha = 1 - fogFade * 0.35;
           this.drawRearCarSprite(
-            pt.sx,
-            pt.sy,
-            scale * 0.92,
+            proj.sx,
+            proj.sy,
+            proj.scalePxPerMeter * 0.94,
             opp.color,
             !!opp.isGhost,
             !!opp.braking,
             !!opp.nitroActive,
             opp.showTag ? opp.name : '',
-            (opp.roll || 0) + clamp(Math.sin(yawDiff) * 0.03, -0.03, 0.03),
+            (opp.roll || 0) + clamp(Math.sin(yawDiff) * 0.032, -0.035, 0.035),
             0,
             opp.spoiler || 'street',
-            opp.wheels || '5spoke'
-          )
+            opp.wheels || '5spoke',
+            isRain || isNight,
+            opp.carClass,
+            weather
+          );
+          ctx.restore();
+        }
       });
-    });
+    }
 
-    // Smoke puffs in true camera space
+    // Volumetric tire smoke puffs projected in 3D
     for (let i = 0; i < smokeData.length; i++) {
       const sm = smokeData[i];
       if (!sm.active) continue;
-      const cp = toCam(sm.x, sm.z);
-      if (cp.z < 1.4 || cp.z > 160) continue;
-      const pt = projectPt(cp.x, sm.y, cp.z);
-      const scale = fovScale / cp.z;
+      const proj = this.world3d.projectWorldPoint(sm.x, sm.y, sm.z);
+      if (!proj.visible || proj.depth > 150) continue;
       drawList.push({
-        z: cp.z,
+        z: proj.depth,
         fn: () => {
           const t = sm.life / sm.maxLife;
-          ctx.fillStyle = `rgba(226, 232, 240, ${(1 - t) * 0.36})`;
+          const r = Math.max(3, sm.scale * proj.scalePxPerMeter * (0.72 + t * 0.9));
+          const alpha = (1 - t) * (isNight ? 0.24 : 0.38);
+          const sg = ctx.createRadialGradient(proj.sx, proj.sy, r * 0.1, proj.sx, proj.sy, r);
+          sg.addColorStop(0, isSunset ? `rgba(248, 224, 210, ${alpha})` : `rgba(228, 234, 242, ${alpha})`);
+          sg.addColorStop(1, 'rgba(226, 232, 240, 0)');
+          ctx.fillStyle = sg;
           ctx.beginPath();
-          ctx.arc(pt.sx, pt.sy, Math.max(2, sm.scale * scale * 0.72), 0, Math.PI * 2);
+          ctx.arc(proj.sx, proj.sy, r, 0, Math.PI * 2);
           ctx.fill();
         }
       });
@@ -2046,109 +1706,180 @@ export class RealLifeRenderer {
     drawList.sort((a, b) => b.z - a.z);
     for (let i = 0; i < drawList.length; i++) drawList[i].fn();
 
-    // 6. NIGHT HEADLIGHT BEAM CONE ON ASPHALT
-    if (isNight && !params.isPhoto) {
-      ctx.save();
-      const beamGrad = ctx.createRadialGradient(W * 0.5, H * 0.85, 20, W * 0.5, horizonY + 80, W * 0.45);
-      beamGrad.addColorStop(0, 'rgba(255, 244, 214, 0.28)');
-      beamGrad.addColorStop(0.6, 'rgba(255, 244, 214, 0.08)');
-      beamGrad.addColorStop(1, 'rgba(255, 244, 214, 0)');
-      ctx.fillStyle = beamGrad;
-      ctx.beginPath();
-      ctx.moveTo(W * 0.32, H);
-      ctx.lineTo(W * 0.20, horizonY + 12);
-      ctx.lineTo(W * 0.80, horizonY + 12);
-      ctx.lineTo(W * 0.68, H);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    // 4. OPTICAL SUN LENS FLARE (Sunny & Golden Hour Sunset)
+    if (!isNight && !isRain) {
+      const sunWorldX = player.x + (isSunset ? 420 : 280);
+      const sunWorldY = isSunset ? 115 : 290;
+      const sunWorldZ = player.z + (isSunset ? 360 : 240);
+      const sunProj = this.world3d.projectWorldPoint(sunWorldX, sunWorldY, sunWorldZ);
+      if (sunProj.visible && sunProj.sx > -W * 0.15 && sunProj.sx < W * 1.15 && sunProj.sy > -H * 0.2 && sunProj.sy < H * 0.72) {
+        this.drawOpticalSunFlare(sunProj.sx, sunProj.sy, isSunset);
+      }
     }
 
-    // 7. FOREGROUND PLAYER CAR OR REAL-LIFE COCKPIT OVERLAY
+    // 5. FOREGROUND PLAYER CAR (Chase) OR REAL-LIFE COCKPIT POV
     if (params.isPhoto) return;
 
-    const steerRoll = (params.keys.right ? 0.032 : params.keys.left ? -0.032 : 0) + clamp(player.latSpeedVisual || 0, -0.04, 0.04);
-    const bounce = Math.sin(performance.now() * 0.038) * Math.min(2.6, player.speed * 0.032);
+    const steerRoll =
+      (params.keys.right ? 0.032 : params.keys.left ? -0.032 : 0) +
+      clamp(player.latSpeedVisual || 0, -0.045, 0.045);
+    const bounce = Math.sin(nowSec * 36) * Math.min(2.2, Math.abs(player.speed || 0) * 0.025);
 
     if (isCockpit) {
+      // Subtle curved windshield reflection glare across top of view
+      const glassGrad = ctx.createLinearGradient(0, 0, 0, H * 0.34);
+      glassGrad.addColorStop(0, isNight ? 'rgba(148, 163, 184, 0.10)' : isSunset ? 'rgba(255, 200, 150, 0.14)' : 'rgba(224, 242, 254, 0.12)');
+      glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glassGrad;
+      ctx.fillRect(0, 0, W, H * 0.34);
+
       if (this.cockpitOverlay) {
         const img = this.cockpitOverlay;
-        const sc = Math.max(W / img.width, H / img.height) * 1.03;
+        const sc = Math.max(W / img.width, H / img.height) * 1.05;
         const dw = img.width * sc;
         const dh = img.height * sc;
-        const steerShift = params.keys.left ? 14 : params.keys.right ? -14 : 0;
+        const steerShift = params.keys.left ? 16 : params.keys.right ? -16 : 0;
         ctx.save();
-        ctx.translate(W * 0.5 + steerShift, H * 0.5 + bounce * 0.8);
-        ctx.rotate(steerRoll * 0.45);
+        ctx.translate(W * 0.5 + steerShift, H * 0.60 + bounce * 0.75);
+        ctx.rotate(steerRoll * 0.48);
         ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
         ctx.restore();
       }
     } else {
-      // Player car projected at its real world distance ahead of chase camera (~6.35m)
-      const pCam = toCam(player.x, player.z);
-      const pZ = Math.max(4.8, pCam.z);
-      const pScale = fovScale / pZ;
-      const pPt = projectPt(pCam.x, 0, pZ);
-      const carX = pPt.sx + (params.keys.left ? -8 : params.keys.right ? 8 : 0);
-      const carY = clamp(pPt.sy, H * 0.83, H * 0.91) + bounce;
+      const pProj = this.world3d.projectWorldPoint(player.x, 0, player.z);
+      const carX = clamp(pProj.sx, W * 0.35, W * 0.65) + (params.keys.left ? -10 : params.keys.right ? 10 : 0);
+      const carY = clamp(pProj.sy, H * 0.84, H * 0.925) + bounce;
+      const pScale = clamp(pProj.scalePxPerMeter || (H * 0.175), H * 0.12, H * 0.25);
       const isBraking = params.keys.brake || params.keys.drift;
       const pColor = player.colorHex || player.carDef.defaultColor;
+      const pClass = getCarClassFromBodyType(player.carDef?.bodyType);
 
+      // Rain water-spray rooster tails kicked up behind rear tires
+      if (isRain && speedNorm > 0.18) {
+        this.drawRainSpray(carX, carY, pScale, speedNorm);
+      }
+
+      // Billowing multi-puff tire smoke behind rear wheels when drifting
       if (player.drifting) {
         for (const side of [-1, 1]) {
-          const sx = carX + side * pScale * 0.92;
-          const sy = carY - pScale * 0.08;
-          const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, pScale * 0.62);
-          sg.addColorStop(0, 'rgba(226, 232, 240, 0.42)');
-          sg.addColorStop(1, 'rgba(226, 232, 240, 0)');
-          ctx.fillStyle = sg;
-          ctx.beginPath();
-          ctx.arc(sx, sy, pScale * 0.62, 0, Math.PI * 2);
-          ctx.fill();
+          for (let puff = 0; puff < 2; puff++) {
+            const sx = carX + side * pScale * (0.85 + puff * 0.22) + (Math.random() - 0.5) * 8;
+            const sy = carY - pScale * (0.08 + puff * 0.14);
+            const r = pScale * (0.48 + puff * 0.26);
+            const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
+            sg.addColorStop(0, isNight ? 'rgba(180, 195, 215, 0.30)' : 'rgba(236, 240, 246, 0.42)');
+            sg.addColorStop(1, 'rgba(226, 232, 240, 0)');
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(sx, sy, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
 
       this.drawRearCarSprite(
         carX,
         carY,
-        pScale * 0.92,
+        pScale * 0.96,
         pColor,
         false,
         isBraking,
-        Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
+        isBoosted,
         '',
         steerRoll,
         bounce,
         player.spoiler || 'street',
         player.wheels || '5spoke',
-        isRain || isNight
+        isRain || isNight,
+        pClass,
+        weather
       );
     }
 
-    // 8. HIGH-SPEED FORZA PERIPHERAL MOTION STREAKS
-    const playerBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
-    const speedRatio = clamp((player.speed - 38) / 48, 0, 1);
-    if (speedRatio > 0.05 || playerBoosted) {
-      const intensity = playerBoosted ? Math.max(0.68, speedRatio) : speedRatio * 0.55;
-      const cx = W * 0.5;
-      const cy = horizonY;
-      ctx.save();
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 22; i++) {
-        const ang = (i / 22) * Math.PI * 2 + (performance.now() * 0.0007);
-        const rInner = Math.max(W, H) * (0.36 - intensity * 0.06);
-        const rOuter = Math.max(W, H) * 0.72;
-        ctx.strokeStyle = playerBoosted && i % 3 === 0
-          ? `rgba(56, 189, 248, ${intensity * 0.28})`
-          : `rgba(248, 250, 252, ${intensity * 0.14})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner * 0.72);
-        ctx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter * 0.72);
-        ctx.stroke();
-      }
-      ctx.restore();
+    // 6. CINEMATIC OPTICAL LENS VIGNETTE & SUBTLE HIGH-SPEED PERIPHERAL BLUR (No cartoon anime lines!)
+    const vigAlpha = 0.28 + speedNorm * 0.18 + (isBoosted ? 0.14 : 0);
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.52, Math.min(W, H) * 0.34, W * 0.5, H * 0.52, Math.max(W, H) * 0.78);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(0.72, `rgba(6, 10, 18, ${vigAlpha * 0.35})`);
+    vig.addColorStop(1, `rgba(4, 7, 14, ${vigAlpha})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle chromatic nitro surge rim glow on screen edges when boosting
+    if (isBoosted) {
+      const nVig = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.42, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
+      nVig.addColorStop(0, 'rgba(0, 229, 255, 0)');
+      nVig.addColorStop(1, 'rgba(0, 185, 255, 0.12)');
+      ctx.fillStyle = nVig;
+      ctx.fillRect(0, 0, W, H);
     }
+  }
+
+  private drawRainSpray(cx: number, baseY: number, scale: number, intensity: number) {
+    const ctx = this.ctx;
+    ctx.save();
+    for (const side of [-1, 1]) {
+      const sx = cx + side * scale * 0.88;
+      const sy = baseY - scale * 0.14;
+      const r = scale * (0.55 + intensity * 0.52);
+      const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
+      sg.addColorStop(0, `rgba(203, 218, 236, ${0.26 * intensity})`);
+      sg.addColorStop(0.55, `rgba(148, 168, 192, ${0.12 * intensity})`);
+      sg.addColorStop(1, 'rgba(148, 168, 192, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy - r * 0.18, r * 0.75, r * 1.05, side * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawOpticalSunFlare(sunX: number, sunY: number, isSunset: boolean) {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+    const sunR = Math.max(110, W * (isSunset ? 0.24 : 0.18));
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Core solar bloom
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 3, sunX, sunY, sunR);
+    sunGrad.addColorStop(0, isSunset ? 'rgba(255, 245, 224, 0.72)' : 'rgba(255, 252, 242, 0.62)');
+    sunGrad.addColorStop(0.18, isSunset ? 'rgba(255, 165, 86, 0.34)' : 'rgba(255, 232, 165, 0.20)');
+    sunGrad.addColorStop(0.55, isSunset ? 'rgba(255, 108, 52, 0.08)' : 'rgba(255, 225, 180, 0.04)');
+    sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle horizontal anamorphic streak
+    const streak = ctx.createLinearGradient(sunX - sunR * 1.4, sunY, sunX + sunR * 1.4, sunY);
+    streak.addColorStop(0, 'rgba(255,255,255,0)');
+    streak.addColorStop(0.5, isSunset ? 'rgba(255, 196, 130, 0.22)' : 'rgba(255, 246, 225, 0.14)');
+    streak.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = streak;
+    ctx.fillRect(sunX - sunR * 1.4, sunY - 3, sunR * 2.8, 6);
+
+    // Optical camera lens ghost discs opposite center
+    const dx = W * 0.5 - sunX;
+    const dy = H * 0.5 - sunY;
+    const ghosts = [
+      { t: 0.45, r: 22, col: isSunset ? 'rgba(255, 160, 90, 0.08)' : 'rgba(186, 230, 253, 0.07)' },
+      { t: 0.92, r: 36, col: isSunset ? 'rgba(255, 120, 140, 0.06)' : 'rgba(254, 240, 138, 0.05)' },
+      { t: 1.48, r: 16, col: 'rgba(125, 211, 252, 0.07)' }
+    ];
+    for (const g of ghosts) {
+      const gx = sunX + dx * g.t;
+      const gy = sunY + dy * g.t;
+      ctx.fillStyle = g.col;
+      ctx.beginPath();
+      ctx.arc(gx, gy, g.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   private drawRearCarSprite(
@@ -2163,12 +1894,15 @@ export class RealLifeRenderer {
     rollRad: number,
     bouncePx: number,
     spoilerStyle = 'street',
-    wheelStyle = '5spoke',
-    wetAsphalt = false
+    _wheelStyle = '5spoke',
+    wetAsphalt = false,
+    carClass: CarClassKey = 'gt',
+    weather = 'sunny'
   ) {
     const ctx = this.ctx;
-    const sprite = this.getCarSprite('chase', colorHex, isGhost);
-    const carW = clamp(unitScale * 2.35, 10, 560);
+    const sprite = this.getCarSprite('chase', colorHex, isGhost, carClass, weather);
+    const widthMult = carClass === 'hyper' ? 2.48 : carClass === 'muscle' ? 2.40 : 2.34;
+    const carW = clamp(unitScale * widthMult, 10, 580);
     const aspect = sprite ? sprite.height / sprite.width : 0.65;
     const carH = carW * aspect;
     if (carW < 8) return;
@@ -2177,30 +1911,49 @@ export class RealLifeRenderer {
     ctx.translate(cx, baseY + bouncePx);
     if (rollRad) ctx.rotate(rollRad);
 
-    // Contact shadow grounded directly under tires
+    // 1. Live mirrored wet-asphalt reflection beneath car in Rain / Night / Studio
+    if (!isGhost && wetAsphalt && sprite && carW > 36) {
+      ctx.save();
+      ctx.translate(0, -carH * 0.01);
+      ctx.scale(1, -0.34);
+      ctx.globalAlpha = weather === 'rain' ? 0.24 : 0.16;
+      ctx.drawImage(sprite, -carW * 0.5, -carH, carW, carH);
+      ctx.restore();
+    }
+
+    // 2. Multi-layered Ambient Occlusion Contact Shadow grounded directly under tires & chassis
     if (!isGhost) {
-      const shGrad = ctx.createRadialGradient(0, -carH * 0.04, carW * 0.1, 0, -carH * 0.04, carW * 0.56);
-      shGrad.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
-      shGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.32)');
-      shGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = shGrad;
+      const outerSh = ctx.createRadialGradient(0, -carH * 0.02, carW * 0.08, 0, -carH * 0.02, carW * 0.62);
+      outerSh.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
+      outerSh.addColorStop(0.55, 'rgba(0, 0, 0, 0.42)');
+      outerSh.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = outerSh;
       ctx.beginPath();
-      ctx.ellipse(0, -carH * 0.04, carW * 0.54, carH * 0.14, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -carH * 0.02, carW * 0.58, carH * 0.16, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crimson brake-light reflection on wet/night asphalt behind tires
+      // Tight dark tire contact patches
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(-carW * 0.36, -carH * 0.01, carW * 0.14, carH * 0.045, 0, 0, Math.PI * 2);
+      ctx.ellipse(carW * 0.36, -carH * 0.01, carW * 0.14, carH * 0.045, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crimson brake-light reflection pool on asphalt behind rear bumper
       if (braking || wetAsphalt) {
-        const refAlpha = braking ? (wetAsphalt ? 0.42 : 0.24) : 0.14;
-        const refGrad = ctx.createRadialGradient(0, carH * 0.05, 2, 0, carH * 0.05, carW * 0.44);
-        refGrad.addColorStop(0, `rgba(239, 68, 68, ${refAlpha})`);
+        const refAlpha = braking ? (wetAsphalt ? 0.46 : 0.22) : 0.16;
+        const refGrad = ctx.createRadialGradient(0, carH * 0.06, 2, 0, carH * 0.06, carW * 0.48);
+        refGrad.addColorStop(0, `rgba(255, 38, 48, ${refAlpha})`);
+        refGrad.addColorStop(0.55, `rgba(220, 28, 38, ${refAlpha * 0.45})`);
         refGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
         ctx.fillStyle = refGrad;
         ctx.beginPath();
-        ctx.ellipse(0, carH * 0.05, carW * 0.42, carH * 0.12, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, carH * 0.06, carW * 0.46, carH * 0.13, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
+    // 3. Draw Photorealistic Multi-Class Rear Car Body
     if (sprite) {
       ctx.drawImage(sprite, -carW * 0.5, -carH, carW, carH);
     } else {
@@ -2208,82 +1961,104 @@ export class RealLifeRenderer {
       ctx.fillRect(-carW * 0.45, -carH * 0.85, carW * 0.9, carH * 0.8);
     }
 
-    // Customized Rear Spoiler visual overlay (GT Carbon Wing / Ducktail / Stock Lip)
-    if (!isGhost && carW > 38) {
-      if (spoilerStyle === 'gt') {
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(-carW * 0.21, -carH * 0.90, carW * 0.032, carH * 0.14);
-        ctx.fillRect(carW * 0.178, -carH * 0.90, carW * 0.032, carH * 0.14);
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(-carW * 0.44, -carH * 0.95, carW * 0.88, Math.max(3, carH * 0.055));
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(-carW * 0.45, -carH * 0.99, carW * 0.032, carH * 0.11);
-        ctx.fillRect(carW * 0.418, -carH * 0.99, carW * 0.032, carH * 0.11);
-      } else if (spoilerStyle === 'ducktail') {
-        ctx.fillStyle = colorHex;
-        ctx.beginPath();
-        ctx.moveTo(-carW * 0.33, -carH * 0.68);
-        ctx.lineTo(-carW * 0.28, -carH * 0.77);
-        ctx.lineTo(carW * 0.28, -carH * 0.77);
-        ctx.lineTo(carW * 0.33, -carH * 0.68);
-        ctx.closePath();
-        ctx.fill();
-      }
+    // 4. Sculpted GT Carbon Fiber Wing upgrade (only when GT wing explicitly fitted on non-hyper cars)
+    if (!isGhost && carW > 46 && spoilerStyle === 'gt' && carClass !== 'hyper') {
+      const wingY = carClass === 'muscle' ? -carH * 0.80 : -carH * 0.94;
+      const strutH = carH * 0.13;
+      // CNC aluminum swan-neck struts
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-carW * 0.20, wingY, carW * 0.024, strutH);
+      ctx.fillRect(carW * 0.176, wingY, carW * 0.024, strutH);
+      // Carbon airfoil with clearcoat top specular highlight
+      const wg = ctx.createLinearGradient(0, wingY - carH * 0.04, 0, wingY + carH * 0.03);
+      wg.addColorStop(0, '#475569');
+      wg.addColorStop(0.35, '#181c24');
+      wg.addColorStop(1, '#090b10');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.roundRect(-carW * 0.43, wingY - carH * 0.038, carW * 0.86, Math.max(3, carH * 0.052), 2);
+      ctx.fill();
+      // Endplates
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(-carW * 0.445, wingY - carH * 0.068, carW * 0.024, carH * 0.095);
+      ctx.fillRect(carW * 0.421, wingY - carH * 0.068, carW * 0.024, carH * 0.095);
     }
 
-    // Subtle wheel rim accent bar inside rear wheel arches when close
-    if (!isGhost && carW > 95 && wheelStyle !== '5spoke') {
-      ctx.fillStyle = wheelStyle === 'deep' ? 'rgba(245, 158, 11, 0.55)'
-        : wheelStyle === 'mesh' ? 'rgba(226, 232, 240, 0.45)'
-          : 'rgba(15, 23, 42, 0.65)';
-      ctx.fillRect(-carW * 0.47, -carH * 0.22, carW * 0.025, carH * 0.14);
-      ctx.fillRect(carW * 0.445, -carH * 0.22, carW * 0.025, carH * 0.14);
-    }
-
-    // Taillight / Brake glow flares
-    if (braking && !isGhost) {
+    // 5. Realistic LED Taillight / Brake Light Bloom + Anamorphic Streak
+    if ((braking || weather === 'night') && !isGhost) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      const intensity = braking ? 1.0 : 0.42;
+      const ly = carClass === 'muscle' ? -carH * 0.61 : carClass === 'hyper' ? -carH * 0.59 : -carH * 0.53;
+      const lxOff = carClass === 'muscle' ? 0.32 : carClass === 'hyper' ? 0.34 : 0.31;
+
       for (const side of [-1, 1]) {
-        const lx = side * carW * 0.31;
-        const ly = -carH * 0.53;
-        const tg = ctx.createRadialGradient(lx, ly, 1, lx, ly, carW * 0.15);
-        tg.addColorStop(0, 'rgba(255, 70, 70, 0.95)');
-        tg.addColorStop(0.45, 'rgba(239, 68, 68, 0.45)');
+        const lx = side * carW * lxOff;
+        const r = carW * (braking ? 0.17 : 0.11);
+        const tg = ctx.createRadialGradient(lx, ly, 1, lx, ly, r);
+        tg.addColorStop(0, `rgba(255, 110, 100, ${0.95 * intensity})`);
+        tg.addColorStop(0.35, `rgba(255, 36, 48, ${0.52 * intensity})`);
         tg.addColorStop(1, 'rgba(239, 68, 68, 0)');
         ctx.fillStyle = tg;
         ctx.beginPath();
-        ctx.arc(lx, ly, carW * 0.15, 0, Math.PI * 2);
+        ctx.arc(lx, ly, r, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Continuous horizontal LED lightbar glow for Muscle & Hypercar
+      if (carClass === 'muscle' || carClass === 'hyper') {
+        const barG = ctx.createLinearGradient(-carW * 0.40, ly, carW * 0.40, ly);
+        barG.addColorStop(0, 'rgba(255, 30, 40, 0)');
+        barG.addColorStop(0.2, `rgba(255, 50, 60, ${0.58 * intensity})`);
+        barG.addColorStop(0.5, `rgba(255, 95, 85, ${0.72 * intensity})`);
+        barG.addColorStop(0.8, `rgba(255, 50, 60, ${0.58 * intensity})`);
+        barG.addColorStop(1, 'rgba(255, 30, 40, 0)');
+        ctx.fillStyle = barG;
+        ctx.fillRect(-carW * 0.40, ly - Math.max(2, carH * 0.025), carW * 0.80, Math.max(4, carH * 0.05));
       }
       ctx.restore();
     }
 
-    // Twin Nitro exhaust flames
+    // 6. Multi-Layered Exhaust Backfire / Nitro Flames aligned to class exhaust tips
     if (nitroActive && !isGhost) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (const side of [-1, 1]) {
-        const ex = side * carW * 0.28;
-        const ey = -carH * 0.17;
-        const r = carW * (0.08 + Math.random() * 0.04);
-        const fg = ctx.createRadialGradient(ex, ey, 1, ex, ey, r);
-        fg.addColorStop(0, 'rgba(224, 242, 254, 0.98)');
-        fg.addColorStop(0.45, 'rgba(56, 189, 248, 0.82)');
+      const tips =
+        carClass === 'hyper'
+          ? [-0.07, -0.022, 0.022, 0.07]
+          : carClass === 'muscle'
+            ? [-0.27, -0.20, 0.20, 0.27]
+            : [-0.29, -0.22, 0.22, 0.29];
+      const ey = carClass === 'hyper' ? -carH * 0.17 : carClass === 'muscle' ? -carH * 0.15 : -carH * 0.17;
+      for (const tx of tips) {
+        const ex = tx * carW;
+        const r = carW * (0.048 + Math.random() * 0.032);
+        const fg = ctx.createRadialGradient(ex, ey, 1, ex, ey, r * 1.4);
+        fg.addColorStop(0, 'rgba(245, 252, 255, 0.98)');
+        fg.addColorStop(0.35, 'rgba(56, 189, 248, 0.85)');
+        fg.addColorStop(0.7, 'rgba(37, 99, 235, 0.42)');
         fg.addColorStop(1, 'rgba(37, 99, 235, 0)');
         ctx.fillStyle = fg;
         ctx.beginPath();
-        ctx.arc(ex, ey, r, 0, Math.PI * 2);
+        ctx.ellipse(ex, ey, r * 0.95, r * 1.35, 0, 0, Math.PI * 2);
         ctx.fill();
       }
+      // Asphalt blue flame bounce under rear diffuser
+      const bounceG = ctx.createRadialGradient(0, carH * 0.04, 2, 0, carH * 0.04, carW * 0.42);
+      bounceG.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+      bounceG.addColorStop(1, 'rgba(37, 99, 235, 0)');
+      ctx.fillStyle = bounceG;
+      ctx.beginPath();
+      ctx.ellipse(0, carH * 0.04, carW * 0.40, carH * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
     if (label && carW > 24) {
-      ctx.fillStyle = 'rgba(8, 9, 12, 0.78)';
-      ctx.fillRect(-46, -carH - 26, 92, 20);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.strokeRect(-46, -carH - 26, 92, 20);
+      ctx.fillStyle = 'rgba(8, 10, 16, 0.78)';
+      ctx.fillRect(-48, -carH - 26, 96, 20);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.strokeRect(-48, -carH - 26, 96, 20);
       ctx.fillStyle = '#f8fafc';
       ctx.font = '700 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
@@ -2294,285 +2069,161 @@ export class RealLifeRenderer {
     ctx.restore();
   }
 
-  private renderTopDownDrone(params: {
-    track: TrackWorldData;
-    player: any;
-    cars: any[];
-    remotes: Map<string, any>;
-    ghostCar: { x: number; z: number; h: number; color: string } | null;
-    smokeData: any[];
-    isPhoto: boolean;
-    orbitDist: number;
-    keys: { brake: boolean; drift: boolean };
-  }) {
+  private renderAerialDrone3D(
+    params: {
+      track: TrackWorldData;
+      player: any;
+      cars: any[];
+      remotes: Map<string, any>;
+      ghostCar: { x: number; z: number; h: number; color: string } | null;
+      smokeData: any[];
+      isPhoto: boolean;
+      orbitDist: number;
+      keys: { brake: boolean; drift: boolean };
+    },
+    nowSec: number
+  ) {
     const { track, player, cars, remotes, ghostCar, smokeData } = params;
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
     const isNight = track.weather === 'night';
-    const isRain = track.isRain;
-    const pxPerM = params.isPhoto ? clamp(95 / params.orbitDist, 7, 22) : clamp(13.5 - player.speed * 0.035, 8.5, 13.5);
 
-    ctx.fillStyle = isNight
-      ? '#090e17'
-      : track.def.theme === 'desert' ? '#7b4929' : track.def.theme === 'city' ? '#1b1f27' : '#213a26';
-    ctx.fillRect(0, 0, W, H);
+    const bgKey =
+      track.def.theme === 'desert' ? 'bg_desert'
+        : track.def.theme === 'mountain' ? 'bg_mountain'
+          : track.def.theme === 'coastal' ? 'bg_coastal' : 'bg_city';
+    const bgImg = this.rawImages[bgKey] || null;
 
-    ctx.save();
-    ctx.translate(W * 0.5, H * 0.62);
-    // Rotate world so player heading always points UP (-Y)
-    ctx.rotate(player.heading - Math.PI);
-    ctx.scale(pxPerM, pxPerM);
-    ctx.translate(-player.x, -player.z);
+    // Position real 3D camera high above & slightly behind player for true cinematic helicopter/drone perspective
+    const altitude = params.isPhoto
+      ? clamp(params.orbitDist * 5.2, 26, 84)
+      : clamp(42 + Math.abs(player.speed || 0) * 0.22, 42, 62);
+    const fx = Math.sin(player.heading);
+    const fz = Math.cos(player.heading);
+    const camX = player.x - fx * 18;
+    const camZ = player.z - fz * 18;
+    const lookX = player.x + fx * 12;
+    const lookZ = player.z + fz * 12;
 
-    // Coastal bay
-    if (track.def.theme === 'coastal') {
-      ctx.fillStyle = isNight ? '#0a1f33' : '#0369a1';
-      ctx.fillRect(-1000, -1200, 2000, 750);
+    if (this.world3d.available) {
+      this.world3d.ensureTrackBuilt(track, bgImg);
+      this.world3d.renderWorld(
+        track,
+        { camX, camY: altitude, camZ, lookX, lookY: 0, lookZ, fovDeg: 50, rollRad: 0 },
+        player.x,
+        player.z,
+        player.heading,
+        nowSec
+      );
+      ctx.drawImage(this.world3d.renderer.domElement, 0, 0, W, H);
     }
 
-    const samps = track.samples;
-    const N = track.sampleCount;
-
-    // Outer shoulder/guardrail ribbon
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (let i = 0; i < N; i += 2) {
-      if (i === 0) ctx.moveTo(samps[i].pos.x, samps[i].pos.z);
-      else ctx.lineTo(samps[i].pos.x, samps[i].pos.z);
-    }
-    ctx.closePath();
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = (track.halfW + track.shoulder) * 2;
-    ctx.stroke();
-
-    // Asphalt road ribbon
-    ctx.strokeStyle = isRain ? '#151922' : '#21252e';
-    ctx.lineWidth = track.halfW * 2;
-    ctx.stroke();
-
-    // Center dashed line
-    ctx.save();
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
-    ctx.lineWidth = 0.4;
-    ctx.setLineDash([4, 4]);
-    ctx.stroke();
-    ctx.restore();
-
-    // Green pit strip
-    const pitIdx = Math.floor(track.pitS * N);
-    const pitSamp = samps[pitIdx];
-    ctx.save();
-    ctx.translate(pitSamp.pos.x + pitSamp.right.x * (track.halfW - 1.8), pitSamp.pos.z + pitSamp.right.z * (track.halfW - 1.8));
-    ctx.rotate(Math.atan2(pitSamp.tangent.x, -pitSamp.tangent.z));
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.55)';
-    ctx.fillRect(-2, -18, 4, 36);
-    ctx.restore();
-
-    // Start/Finish checkered line
-    const st = samps[0];
-    ctx.save();
-    ctx.translate(st.pos.x, st.pos.z);
-    ctx.rotate(Math.atan2(st.tangent.x, -st.tangent.z));
-    for (let q = -6; q < 6; q++) {
-      ctx.fillStyle = q % 2 === 0 ? '#f8fafc' : '#09090b';
-      ctx.fillRect((q / 6) * track.halfW, -1.2, track.halfW / 6, 1.2);
-      ctx.fillStyle = q % 2 !== 0 ? '#f8fafc' : '#09090b';
-      ctx.fillRect((q / 6) * track.halfW, 0, track.halfW / 6, 1.2);
-    }
-    ctx.restore();
-
-    // Scenery props
-    const viewRad = Math.max(W, H) / pxPerM + 60;
-    for (let i = 0; i < track.props.length; i++) {
-      const pr = track.props[i];
-      if (Math.abs(pr.x - player.x) > viewRad || Math.abs(pr.z - player.z) > viewRad) continue;
-      if (pr.kind === 'building' || pr.kind === 'stand') {
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.fillRect(pr.x - pr.w * 0.5 + 1.5, pr.z - pr.w * 0.5 + 1.5, pr.w, pr.w);
-        ctx.fillStyle = pr.color;
-        ctx.fillRect(pr.x - pr.w * 0.5, pr.z - pr.w * 0.5, pr.w, pr.w);
-      } else if (pr.kind === 'tree') {
-        ctx.fillStyle = pr.color;
-        ctx.beginPath();
-        ctx.arc(pr.x, pr.z, pr.w * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (pr.kind === 'mesa') {
-        ctx.fillStyle = pr.color;
-        ctx.beginPath();
-        ctx.arc(pr.x, pr.z, pr.w * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Boost Pads (top-down drone view)
-    const droneNow = performance.now() * 0.001;
-    if (track.boostPads) {
-      for (let i = 0; i < track.boostPads.length; i++) {
-        const pad = track.boostPads[i];
-        if (Math.abs(pad.x - player.x) > viewRad || Math.abs(pad.z - player.z) > viewRad) continue;
-        ctx.save();
-        ctx.translate(pad.x, pad.z);
-        ctx.rotate(Math.atan2(pad.tx, -pad.tz));
-        ctx.fillStyle = (pad.activeFlash || 0) > 0.1 ? 'rgba(224, 242, 254, 0.85)' : 'rgba(6, 182, 212, 0.55)';
-        ctx.fillRect(-pad.w * 0.54, -pad.len * 0.52, pad.w * 1.08, pad.len * 1.04);
-        ctx.fillStyle = 'rgba(8, 22, 42, 0.92)';
-        ctx.fillRect(-pad.w * 0.48, -pad.len * 0.48, pad.w * 0.96, pad.len * 0.96);
-        for (let c = 0; c < 3; c++) {
-          const cy = pad.len * 0.28 - c * (pad.len * 0.26);
-          const pulse = 0.55 + 0.45 * Math.sin(droneNow * 9 - c * 1.45);
-          ctx.strokeStyle = `rgba(103, 232, 249, ${pulse})`;
-          ctx.lineWidth = 0.55;
-          ctx.beginPath();
-          ctx.moveTo(-pad.w * 0.34, cy + 0.85);
-          ctx.lineTo(0, cy - 0.6);
-          ctx.lineTo(pad.w * 0.34, cy + 0.85);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-    }
-
-    // Coin Pickups (top-down drone view)
-    if (track.coinPickups) {
-      for (let i = 0; i < track.coinPickups.length; i++) {
-        const coin = track.coinPickups[i];
-        if (coin.collected) continue;
-        if (Math.abs(coin.x - player.x) > viewRad || Math.abs(coin.z - player.z) > viewRad) continue;
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
-        ctx.beginPath();
-        ctx.arc(coin.x, coin.z, 1.35, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.arc(coin.x, coin.z, 0.78, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 0.2;
-        ctx.stroke();
-      }
-    }
-
-    // Track hazards
-    for (let i = 0; i < track.hazards.length; i++) {
-      const hz = track.hazards[i];
-      if (Math.abs(hz.x - player.x) > viewRad || Math.abs(hz.z - player.z) > viewRad) continue;
-      if (hz.kind === 'cone') {
-        ctx.fillStyle = '#ea580c';
-        ctx.beginPath();
-        ctx.arc(hz.x, hz.z, hz.w * 0.55, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath();
-        ctx.arc(hz.x, hz.z, hz.w * 0.28, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (hz.kind === 'tires') {
-        ctx.fillStyle = '#1c1917';
-        ctx.beginPath();
-        ctx.arc(hz.x, hz.z, hz.w * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath();
-        ctx.arc(hz.x, hz.z, hz.w * 0.18, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (hz.kind === 'barrel') {
-        ctx.fillStyle = '#ea580c';
-        ctx.beginPath();
-        ctx.arc(hz.x, hz.z, hz.w * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath();
-        ctx.arc(hz.x, hz.z, hz.w * 0.26, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (hz.kind === 'rockpile') {
-        ctx.fillStyle = '#71717a';
-        ctx.beginPath();
-        ctx.arc(hz.x, hz.z, hz.w * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#a1a1aa';
-        ctx.beginPath();
-        ctx.arc(hz.x - hz.w * 0.12, hz.z - hz.w * 0.1, hz.w * 0.24, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Tire smoke
-    smokeData.forEach((sm) => {
-      if (!sm.active) return;
+    // Tire smoke in 3D drone space
+    for (let i = 0; i < smokeData.length; i++) {
+      const sm = smokeData[i];
+      if (!sm.active) continue;
+      const proj = this.world3d.projectWorldPoint(sm.x, sm.y, sm.z);
+      if (!proj.visible) continue;
       const t = sm.life / sm.maxLife;
-      ctx.fillStyle = `rgba(226, 232, 240, ${(1 - t) * 0.35})`;
+      const r = Math.max(2, sm.scale * proj.scalePxPerMeter * (0.9 + t * 1.4));
+      ctx.fillStyle = `rgba(226, 232, 240, ${(1 - t) * 0.34})`;
       ctx.beginPath();
-      ctx.arc(sm.x, sm.z, sm.scale * (0.9 + t * 1.4), 0, Math.PI * 2);
+      ctx.arc(proj.sx, proj.sy, r, 0, Math.PI * 2);
       ctx.fill();
-    });
+    }
 
-    const drawTopCar = (x: number, z: number, heading: number, color: string, isGhost: boolean, braking: boolean, nitro: boolean, tag: string) => {
-      const sp = this.getCarSprite('top', color, isGhost);
+    const drawTopCar = (
+      x: number,
+      z: number,
+      heading: number,
+      color: string,
+      isGhost: boolean,
+      braking: boolean,
+      nitro: boolean,
+      tag: string
+    ) => {
+      const proj = this.world3d.projectWorldPoint(x, 0.25, z);
+      if (!proj.visible || proj.sx < -100 || proj.sx > W + 100 || proj.sy < -100 || proj.sy > H + 100) return;
+      const sp = this.getCarSprite('top', color, isGhost, 'gt', track.weather);
+      const pxPerM = proj.scalePxPerMeter;
+      const wPx = clamp(2.55 * pxPerM, 10, 96);
+      const hPx = clamp(4.9 * pxPerM, 18, 185);
+      const relHeading = -(heading - player.heading);
+
       ctx.save();
-      ctx.translate(x, z);
-      ctx.rotate(-heading + Math.PI);
+      ctx.translate(proj.sx, proj.sy);
+      ctx.rotate(relHeading);
 
       if (isNight && !isGhost) {
-        const bg = ctx.createLinearGradient(0, -2, 0, -26);
+        const bg = ctx.createLinearGradient(0, -hPx * 0.4, 0, -hPx * 3.8);
         bg.addColorStop(0, 'rgba(255, 244, 214, 0.38)');
         bg.addColorStop(1, 'rgba(255, 244, 214, 0)');
         ctx.fillStyle = bg;
         ctx.beginPath();
-        ctx.moveTo(-0.8, -2.0);
-        ctx.lineTo(-5.5, -26);
-        ctx.lineTo(5.5, -26);
-        ctx.lineTo(0.8, -2.0);
+        ctx.moveTo(-wPx * 0.32, -hPx * 0.42);
+        ctx.lineTo(-wPx * 2.1, -hPx * 3.8);
+        ctx.lineTo(wPx * 2.1, -hPx * 3.8);
+        ctx.lineTo(wPx * 0.32, -hPx * 0.42);
         ctx.closePath();
         ctx.fill();
       }
 
       if (!isGhost) {
-        ctx.fillStyle = 'rgba(0,0,0,0.48)';
+        ctx.fillStyle = 'rgba(0,0,0,0.52)';
         ctx.beginPath();
-        ctx.ellipse(0.35, 0.35, 1.35, 2.55, 0, 0, Math.PI * 2);
+        ctx.ellipse(wPx * 0.14, hPx * 0.08, wPx * 0.56, hPx * 0.53, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
       if (sp) {
-        ctx.drawImage(sp, -1.25, -2.4, 2.5, 4.8);
+        ctx.drawImage(sp, -wPx * 0.5, -hPx * 0.5, wPx, hPx);
       } else {
         ctx.fillStyle = isGhost ? 'rgba(6, 182, 212, 0.5)' : color;
-        ctx.fillRect(-1.0, -2.1, 2.0, 4.2);
+        ctx.fillRect(-wPx * 0.42, -hPx * 0.44, wPx * 0.84, hPx * 0.88);
       }
 
       if (braking && !isGhost) {
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.9)';
-        ctx.fillRect(-0.85, 2.05, 0.45, 0.28);
-        ctx.fillRect(0.40, 2.05, 0.45, 0.28);
+        ctx.fillStyle = 'rgba(255, 50, 50, 0.95)';
+        ctx.fillRect(-wPx * 0.36, hPx * 0.42, wPx * 0.22, hPx * 0.08);
+        ctx.fillRect(wPx * 0.14, hPx * 0.42, wPx * 0.22, hPx * 0.08);
       }
       if (nitro && !isGhost) {
         ctx.fillStyle = 'rgba(56, 189, 248, 0.95)';
         ctx.beginPath();
-        ctx.arc(-0.42, 2.55, 0.32, 0, Math.PI * 2);
-        ctx.arc(0.42, 2.55, 0.32, 0, Math.PI * 2);
+        ctx.arc(-wPx * 0.18, hPx * 0.54, wPx * 0.14, 0, Math.PI * 2);
+        ctx.arc(wPx * 0.18, hPx * 0.54, wPx * 0.14, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
       if (tag) {
         ctx.save();
-        ctx.translate(x, z);
-        ctx.rotate(-(player.heading - Math.PI));
         ctx.fillStyle = 'rgba(8,9,12,0.8)';
-        ctx.fillRect(-4.5, -5.2, 9, 2.2);
+        ctx.fillRect(proj.sx - 40, proj.sy - hPx * 0.65 - 18, 80, 18);
         ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 1.35px system-ui, sans-serif';
+        ctx.font = '700 11px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tag.slice(0, 12), 0, -4.1);
+        ctx.fillText(tag.slice(0, 12), proj.sx, proj.sy - hPx * 0.65 - 9);
         ctx.restore();
       }
     };
 
     if (ghostCar) drawTopCar(ghostCar.x, ghostCar.z, ghostCar.h, '#06b6d4', true, false, false, '');
     cars.forEach((c) => {
-      if (c !== player) drawTopCar(c.x, c.z, c.heading, c.colorHex || c.carDef.defaultColor, false, !!c.braking, !!(c.nitroActive || (c.boostPadTimer || 0) > 0), '');
+      if (c !== player) {
+        drawTopCar(
+          c.x,
+          c.z,
+          c.heading,
+          c.colorHex || c.carDef.defaultColor,
+          false,
+          !!c.braking,
+          !!(c.nitroActive || (c.boostPadTimer || 0) > 0),
+          ''
+        );
+      }
     });
     remotes.forEach((r) => {
       drawTopCar(r.x, r.z, r.heading, r.colorHex || r.carDef.defaultColor, false, !!r.braking, !!r.nitroActive, r.name);
@@ -2587,7 +2238,5 @@ export class RealLifeRenderer {
       Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
       ''
     );
-
-    ctx.restore();
   }
 }
