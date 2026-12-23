@@ -63,6 +63,7 @@
       width: 100%;
       height: 100%;
       z-index: 0;
+      touch-action: none;
       background: radial-gradient(circle at 50% 45%, #1c1917 0%, #09090b 70%);
     }
 
@@ -71,6 +72,7 @@
       width: 100%;
       height: 100%;
       outline: none;
+      touch-action: none;
     }
 
     #ui-root {
@@ -123,9 +125,9 @@
 
     button:focus-visible,
     .gp-focus {
-      outline: 2px solid var(--cyan);
+      outline: 3px solid var(--cyan);
       outline-offset: 2px;
-      box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.22);
+      box-shadow: 0 0 0 5px rgba(0, 229, 255, 0.24);
     }
 
     button:disabled {
@@ -729,8 +731,12 @@
 
     .track-cards {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
       gap: 10px;
+      max-height: 265px;
+      overflow-y: auto;
+      padding-right: 4px;
+      -webkit-overflow-scrolling: touch;
     }
 
     .track-card {
@@ -887,6 +893,24 @@
     .garage-car-class {
       font-size: 0.76rem;
       color: var(--text-muted);
+    }
+
+    .vehicle-group-label {
+      grid-column: 1 / -1;
+      font-family: var(--font-display);
+      font-style: italic;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      padding: 6px 2px 3px;
+      border-bottom: 1px solid var(--border);
+      margin-top: 4px;
+    }
+
+    .vehicle-group-label:first-child {
+      margin-top: 0;
     }
 
     .garage-center-hint {
@@ -1380,12 +1404,41 @@
       background: rgba(16, 185, 129, 0.92);
     }
 
+    #alert-banner.stunt {
+      background: rgba(15, 23, 42, 0.94);
+      border: 1.5px solid #fbbf24;
+      color: #fde047;
+    }
+
+    #hud-air-badge {
+      position: absolute;
+      top: max(126px, calc(var(--safe-top) + 110px));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 6px;
+      background: rgba(8, 12, 22, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.78);
+      color: #38bdf8;
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 800;
+      font-size: clamp(0.84rem, 2.2vw, 1.06rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: none;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
     /* TOUCH CONTROLS */
     #touch-controls {
       display: none;
       position: absolute;
       inset: 0;
       pointer-events: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
     }
 
     #touch-controls.active {
@@ -1394,43 +1447,47 @@
 
     .touch-cluster-left {
       position: absolute;
-      bottom: max(16px, var(--safe-bottom));
-      left: max(14px, var(--safe-left));
+      bottom: max(18px, calc(var(--safe-bottom) + 6px));
+      left: max(16px, calc(var(--safe-left) + 6px));
       display: grid;
-      grid-template-columns: repeat(2, 62px);
+      grid-template-columns: repeat(2, clamp(58px, 14vw, 76px));
       gap: 10px;
       pointer-events: auto;
+      touch-action: none;
     }
 
     .touch-cluster-right {
       position: absolute;
-      bottom: max(16px, var(--safe-bottom));
-      right: max(14px, var(--safe-right));
+      bottom: max(18px, calc(var(--safe-bottom) + 6px));
+      right: max(16px, calc(var(--safe-right) + 6px));
       display: grid;
-      grid-template-columns: repeat(2, 64px);
-      gap: 9px;
+      grid-template-columns: repeat(2, clamp(60px, 15vw, 78px));
+      gap: 10px;
       pointer-events: auto;
+      touch-action: none;
     }
 
     .touch-btn {
       width: 100%;
-      height: 58px;
-      border-radius: 10px;
-      background: rgba(13, 15, 20, 0.8);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      height: clamp(54px, 9.5dvh, 68px);
+      border-radius: 12px;
+      background: rgba(13, 15, 20, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
       color: #ffffff;
       font-weight: 800;
-      font-size: 0.84rem;
+      font-size: 0.88rem;
       display: flex;
       align-items: center;
       justify-content: center;
       touch-action: none;
+      -webkit-touch-callout: none;
     }
 
     .touch-btn.pressed {
       background: var(--accent);
       color: #09090b;
       border-color: var(--accent);
+      transform: scale(0.95);
     }
 
     .touch-btn.nitro-btn {
@@ -1453,9 +1510,9 @@
     }
 
     #hud.touch-visible .hud-bottom-right {
-      bottom: calc(max(16px, var(--safe-bottom)) + 140px);
-      right: max(14px, var(--safe-right));
-      width: 172px;
+      bottom: calc(max(18px, var(--safe-bottom)) + 158px);
+      right: max(16px, calc(var(--safe-right) + 6px));
+      width: 174px;
       padding: 8px 10px 9px 10px;
       gap: 4px;
     }
@@ -1588,10 +1645,12 @@
         max(18px, calc(var(--safe-bottom) + 10px))
         max(16px, var(--safe-left));
       pointer-events: none;
+      touch-action: none;
     }
 
     .photo-dock {
       pointer-events: auto;
+      touch-action: auto;
       background: var(--surface);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
@@ -1832,6 +1891,53 @@
     }
 
     /* ================= BREAKPOINTS ================= */
+    /* Console / 10-ft TV & Large Desktop Comfort */
+    @media (min-width: 1600px) {
+      #screen-menu,
+      .panel-screen {
+        padding:
+          max(34px, calc(var(--safe-top) + 28px))
+          max(54px, calc(var(--safe-right) + 42px))
+          max(32px, calc(var(--safe-bottom) + 26px))
+          max(54px, calc(var(--safe-left) + 42px));
+      }
+      .hud-top-left {
+        top: max(26px, var(--safe-top));
+        left: max(32px, var(--safe-left));
+      }
+      .hud-top-right {
+        top: max(26px, var(--safe-top));
+        right: max(32px, var(--safe-right));
+      }
+      .hud-bottom-left {
+        bottom: max(28px, var(--safe-bottom));
+        left: max(32px, var(--safe-left));
+      }
+      .hud-bottom-right {
+        bottom: max(28px, var(--safe-bottom));
+        right: max(32px, var(--safe-right));
+      }
+    }
+
+    @media (pointer: coarse) {
+      .seg-btn,
+      .btn-back,
+      .opt-btn,
+      .btn-sm,
+      .hud-icon-btn {
+        min-height: 42px;
+      }
+      .online-field input,
+      .friends-search-row input,
+      input[type="text"] {
+        font-size: 16px;
+        min-height: 44px;
+      }
+      .kb-hint {
+        display: none;
+      }
+    }
+
     @media (max-width: 1180px) {
       .hud-controls-hint { display: none; }
       .garage-left { width: 250px; }
@@ -1866,8 +1972,8 @@
       .setup-col { height: auto; }
       .menu-body { flex-direction: column; align-items: stretch; }
       .menu-hero { max-width: 100%; }
-      .menu-nav { width: 100%; max-width: 420px; }
-      .menu-car-plate { align-self: flex-start; width: 100%; max-width: 420px; min-width: 0; }
+      .menu-nav { width: 100%; max-width: 460px; }
+      .menu-car-plate { align-self: flex-start; width: 100%; max-width: 460px; min-width: 0; }
 
       /* Garage mobile/tablet: top car strip, clear center car preview, bottom customizer */
       #screen-garage {
@@ -1881,18 +1987,32 @@
       .garage-left {
         width: 100%;
         flex-direction: row;
+        align-items: stretch;
         overflow-x: auto;
         overflow-y: hidden;
         padding: 10px;
         max-height: none;
         -webkit-overflow-scrolling: touch;
       }
+      .garage-left .vehicle-group-label {
+        flex: 0 0 auto;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        padding: 6px 12px;
+        margin-top: 0;
+        border-bottom: none;
+        border-left: 3px solid var(--cyan);
+        background: rgba(0, 229, 255, 0.08);
+        border-radius: 5px;
+        white-space: nowrap;
+      }
       .garage-car-item {
-        min-width: 190px;
-        max-width: 220px;
+        min-width: 192px;
+        max-width: 224px;
       }
       .garage-center-hint {
-        min-height: clamp(160px, 28dvh, 250px);
+        min-height: clamp(170px, 30dvh, 270px);
         display: flex;
         align-items: flex-end;
         justify-content: center;
@@ -1901,6 +2021,8 @@
         padding: 0 0 4px 0;
         margin: 0 auto;
         width: 100%;
+        pointer-events: auto;
+        touch-action: none;
       }
       .kb-hint {
         display: none;
@@ -1925,22 +2047,22 @@
       .hud-label { font-size: 0.62rem; }
       .hud-actions-row { gap: 5px; }
       .hud-icon-btn {
-        padding: 7px 9px;
-        font-size: 0.7rem;
-        min-height: 32px;
+        padding: 7px 10px;
+        font-size: 0.72rem;
+        min-height: 36px;
       }
       #minimap-box {
-        width: 96px;
-        height: 96px;
+        width: 94px;
+        height: 94px;
         padding: 5px;
       }
       .hud-bottom-right {
-        width: 168px;
+        width: 162px;
         padding: 8px 10px 9px 10px;
         gap: 4px;
       }
-      .forza-tach-wrap { height: 104px; }
-      .speedo-mph { font-size: 2.0rem; }
+      .forza-tach-wrap { height: 100px; }
+      .speedo-mph { font-size: 1.95rem; }
       .speedo-gear { width: 22px; height: 22px; font-size: 0.95rem; }
       .touch-cluster-left {
         grid-template-columns: repeat(2, 56px);
@@ -1952,17 +2074,17 @@
       }
       .touch-btn {
         height: 54px;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
       }
       #hud.touch-visible .hud-bottom-right {
-        bottom: calc(max(16px, var(--safe-bottom)) + 132px);
-        width: 154px;
+        bottom: calc(max(18px, var(--safe-bottom)) + 138px);
+        width: 150px;
       }
       #hud.touch-visible .forza-tach-wrap {
-        height: 94px;
+        height: 90px;
       }
       #hud.touch-visible .speedo-mph {
-        font-size: 1.85rem;
+        font-size: 1.8rem;
       }
       #alert-banner {
         top: max(116px, calc(var(--safe-top) + 102px));
@@ -1975,7 +2097,7 @@
         top: max(12px, var(--safe-top));
         padding: 7px 9px;
         gap: 5px 10px;
-        max-width: calc(100vw - 172px - var(--safe-left) - var(--safe-right));
+        max-width: calc(100vw - 166px - var(--safe-left) - var(--safe-right));
       }
       .hud-top-right {
         right: max(10px, var(--safe-right));
@@ -1983,6 +2105,24 @@
       }
       .hud-val { font-size: 0.86rem; }
       .hud-icon-btn { padding: 6px 8px; }
+      .touch-cluster-left {
+        left: max(10px, var(--safe-left));
+        grid-template-columns: repeat(2, 52px);
+        gap: 7px;
+      }
+      .touch-cluster-right {
+        right: max(10px, var(--safe-right));
+        grid-template-columns: repeat(2, 54px);
+        gap: 7px;
+      }
+      .touch-btn {
+        height: 52px;
+        font-size: 0.76rem;
+      }
+      #hud.touch-visible .hud-bottom-right {
+        right: max(10px, var(--safe-right));
+        width: 142px;
+      }
     }
 
     @media (max-width: 600px) {
@@ -2014,6 +2154,10 @@
       }
       .modal-card {
         padding: 18px;
+      }
+      .photo-dock {
+        padding: 10px 12px;
+        gap: 8px 12px;
       }
     }
 
@@ -2064,38 +2208,38 @@
         padding: 6px 12px;
         max-width: calc(100vw - 230px - var(--safe-left) - var(--safe-right));
       }
-      #hud .hud-val { font-size: 0.95rem; }
+      #hud .hud-val { font-size: 0.92rem; }
       #minimap-box {
-        width: 84px;
-        height: 84px;
+        width: 80px;
+        height: 80px;
         padding: 5px;
       }
       #hud.touch-visible .hud-bottom-right {
-        bottom: max(12px, var(--safe-bottom));
+        bottom: max(10px, var(--safe-bottom));
         left: 50%;
         right: auto;
         transform: translateX(-50%);
-        width: clamp(148px, 25vw, 184px);
+        width: clamp(128px, 22vw, 174px);
         padding: 6px 10px 7px 10px;
         gap: 3px;
       }
-      #hud.touch-visible .forza-tach-wrap { height: 82px; }
-      #hud.touch-visible .speedo-mph { font-size: 1.55rem; }
+      #hud.touch-visible .forza-tach-wrap { height: 78px; }
+      #hud.touch-visible .speedo-mph { font-size: 1.5rem; }
       #hud.touch-visible .speedo-gear { width: 20px; height: 20px; font-size: 0.85rem; }
       #hud.touch-visible .forza-sub-bars .bar-group:last-child { display: none; }
       #hud.touch-visible .forza-sub-bars { grid-template-columns: 1fr; }
       .touch-cluster-left {
-        bottom: max(12px, var(--safe-bottom));
+        bottom: max(10px, var(--safe-bottom));
         grid-template-columns: repeat(2, 52px);
         gap: 7px;
       }
       .touch-cluster-right {
-        bottom: max(12px, var(--safe-bottom));
+        bottom: max(10px, var(--safe-bottom));
         grid-template-columns: repeat(2, 54px);
         gap: 7px;
       }
       .touch-btn {
-        height: 48px;
+        height: 46px;
         font-size: 0.76rem;
       }
       #alert-banner {
@@ -2252,7 +2396,7 @@
       <div class="menu-body">
         <div class="menu-hero">
           <h1 class="menu-headline">Horizon Asphalt &amp; Circuit Championship</h1>
-          <p class="menu-sub">Eighteen street-to-hypercar builds, full PI class performance ratings, AI grid battles, live online lobbies, ghost time trials, and open free roam.</p>
+          <p class="menu-sub">Twenty-two cars &amp; dirt bikes, full PI class performance ratings, AI grid battles, live online lobbies, ghost time trials, and open free roam.</p>
           <div id="menu-invite-banner" class="menu-invite-banner" role="status" aria-live="polite">
             <div class="menu-invite-text">
               <div id="menu-invite-title" class="menu-invite-title">Race Invite</div>
@@ -2281,7 +2425,7 @@
             <button id="btn-nav-shop">
               <div class="tile-text">
                 <span>Shop</span>
-                <span class="tile-sub">Upgrades · Cars · Finishes</span>
+                <span class="tile-sub">Upgrades · Vehicles · Finishes</span>
               </div>
               <span class="arrow">→</span>
             </button>
@@ -2420,7 +2564,7 @@
 
         <div class="setup-col">
           <div class="section-block" style="flex:1;">
-            <div class="section-label">Select Car</div>
+            <div class="section-label">Select Vehicle</div>
             <div class="setup-car-list" id="setup-cars"></div>
             <div id="setup-car-stats" class="stat-rows" style="margin-top:8px;"></div>
           </div>
@@ -2464,7 +2608,7 @@
           <div id="garage-stats" class="stat-rows"></div>
 
           <div id="garage-unlock-box">
-            <button id="btn-garage-action" class="btn-primary" style="width:100%; padding:12px; border-radius:6px;">Select Car</button>
+            <button id="btn-garage-action" class="btn-primary" style="width:100%; padding:12px; border-radius:6px;">Select Vehicle</button>
           </div>
 
           <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; flex-direction:column; gap:14px;">
@@ -2473,11 +2617,11 @@
               <div class="swatch-grid" id="garage-paints"></div>
             </div>
             <div>
-              <div class="section-label" style="margin-bottom:8px;">Wheel Design</div>
+              <div id="garage-wheels-label" class="section-label" style="margin-bottom:8px;">Wheel Design</div>
               <div class="option-grid" id="garage-wheels"></div>
             </div>
             <div>
-              <div class="section-label" style="margin-bottom:8px;">Rear Spoiler</div>
+              <div id="garage-spoilers-label" class="section-label" style="margin-bottom:8px;">Rear Spoiler</div>
               <div class="option-grid" id="garage-spoilers"></div>
             </div>
           </div>
@@ -2498,7 +2642,7 @@
       <div class="shop-toolbar">
         <div class="seg-row shop-tabs" id="shop-tabs">
           <button class="seg-btn active" data-tab="upgrades">Performance Upgrades</button>
-          <button class="seg-btn" data-tab="cars">Dealership Cars</button>
+          <button class="seg-btn" data-tab="cars">Cars &amp; Dirt Bikes</button>
           <button class="seg-btn" data-tab="finishes">Custom Finishes</button>
         </div>
         <div id="shop-feedback" class="shop-status-msg" role="status" aria-live="polite"></div>
@@ -2636,14 +2780,14 @@
         <div class="section-block">
           <div class="section-label">Touch Controls</div>
           <div class="seg-row" id="set-touch">
-            <button class="seg-btn active" data-touch="auto">Auto (Mobile)</button>
+            <button class="seg-btn active" data-touch="auto">Auto</button>
             <button class="seg-btn" data-touch="on">Always Show</button>
             <button class="seg-btn" data-touch="off">Off</button>
           </div>
         </div>
 
         <div class="section-block">
-          <div class="section-label">Xbox / Gamepad Controller</div>
+          <div class="section-label">Console &amp; Gamepad Controller</div>
           <div id="set-controller-status" style="font-size:0.84rem; font-weight:700; color:var(--text-muted);">
             No controller detected · Connect via USB or Bluetooth and press any button
           </div>
@@ -2651,8 +2795,8 @@
             <button class="seg-btn active" data-rumble="1">Vibration On</button>
             <button class="seg-btn" data-rumble="0">Vibration Off</button>
           </div>
-          <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.45;">
-            RT Gas · LT Brake/Reverse · Left Stick / D-Pad Steer · B or X Drift · LB/RB Nitro · Y Camera · View Photo · Start Pause · A/B Navigate Menus
+          <p id="set-controller-help" style="font-size:0.78rem; color:var(--text-muted); line-height:1.45;">
+            RT/R2 Gas · LT/L2 Brake · Stick/D-Pad Steer · B/◯ Drift · LB/RB Nitro · Y/△ Cam · View Photo · Menu Pause · L3/R3 Reset · A/✕ &amp; B/◯ Menus
           </p>
         </div>
 
@@ -2704,6 +2848,7 @@
 
       <div id="countdown-banner">3</div>
       <div id="alert-banner">WRONG WAY</div>
+      <div id="hud-air-badge" class="tabular">AIR TIME 0.00s</div>
 
       <div class="hud-bottom-left">
         <div class="hud-metric">
@@ -2794,7 +2939,7 @@
     <section id="screen-photo" class="screen">
       <div class="photo-dock" id="photo-dock-bar">
         <span style="font-weight:700; color:var(--accent);">PHOTO MODE</span>
-        <span style="font-size:0.8rem; color:var(--text-muted);">Drag to orbit · Scroll to zoom</span>
+        <span id="photo-hint-text" style="font-size:0.8rem; color:var(--text-muted);">Drag / RS orbit · Pinch / Scroll / LT-RT zoom</span>
         <label class="photo-ctrl">
           FOV <input id="photo-fov" type="range" min="25" max="90" value="52" style="width:90px;" />
         </label>
@@ -2858,7 +3003,7 @@
   </div>
 
   <script type="module">
-    import { RealLifeRenderer, buildTrackWorldData, clamp, damp } from '/src/photoEngine.ts';
+    import { RealLifeRenderer, buildTrackWorldData, sampleTrackSurface, clamp, damp } from '/src/photoEngine.ts';
     import { OnlineRoom, generateRoomCode, normalizeRoomCode, isOnlineConfigured, fetchPublicRooms } from '/src/online.ts';
     import { fetchTopTrackRecords, submitTrackRecord, GAME_TRACKS, isLeaderboardConfigured } from '/src/leaderboard.ts';
     import {
@@ -3166,6 +3311,54 @@
         winsReq: 12,
         stats: { speed: 105, accel: 100, handling: 93, braking: 96 },
         phys: { maxSpeed: 92, accel: 52, turnRate: 2.65, grip: 9.0, driftSlip: 0.94, brake: 63 }
+      },
+      {
+        id: 'dirtbike_250',
+        name: 'Kurogane KX-250F Dirt Bike',
+        subtitle: 'Dirt Bike · 250cc Trail & MX · Free',
+        bodyType: 'dirtbike',
+        defaultColor: '#22c55e',
+        unlockType: 'free',
+        cost: 0,
+        winsReq: 0,
+        stats: { speed: 68, accel: 76, handling: 88, braking: 78 },
+        phys: { maxSpeed: 64, accel: 42, turnRate: 3.15, grip: 8.6, driftSlip: 0.94, brake: 58 }
+      },
+      {
+        id: 'dirtbike_450',
+        name: 'Valkyrie CRF-450R Dirt Bike',
+        subtitle: 'Dirt Bike · 450cc Factory MX · Free',
+        bodyType: 'dirtbike',
+        defaultColor: '#ef4444',
+        unlockType: 'free',
+        cost: 0,
+        winsReq: 0,
+        stats: { speed: 79, accel: 88, handling: 92, braking: 86 },
+        phys: { maxSpeed: 70, accel: 46, turnRate: 3.08, grip: 8.9, driftSlip: 0.94, brake: 60 }
+      },
+      {
+        id: 'dirtbike_rally',
+        name: 'Dakar 690 Rally Dirt Bike',
+        subtitle: 'Dirt Bike · Desert Rally Raid · Free',
+        bodyType: 'dirtbike',
+        defaultColor: '#f59e0b',
+        unlockType: 'free',
+        cost: 0,
+        winsReq: 0,
+        stats: { speed: 86, accel: 89, handling: 88, braking: 88 },
+        phys: { maxSpeed: 76, accel: 46.5, turnRate: 2.95, grip: 8.8, driftSlip: 0.95, brake: 61 }
+      },
+      {
+        id: 'dirtbike_smx',
+        name: 'Ducaro SMX-990 Dirt Bike',
+        subtitle: 'Dirt Bike · Twin-Cylinder Supermoto · Free',
+        bodyType: 'dirtbike',
+        defaultColor: '#38bdf8',
+        unlockType: 'free',
+        cost: 0,
+        winsReq: 0,
+        stats: { speed: 92, accel: 96, handling: 95, braking: 93 },
+        phys: { maxSpeed: 82, accel: 50, turnRate: 3.12, grip: 9.3, driftSlip: 0.93, brake: 64 }
       }
     ];
 
@@ -3685,7 +3878,7 @@
         this.master.gain.setTargetAtTime(vol * 0.45, this.ctx.currentTime, 0.04);
       }
 
-      updateDrive(active, rpmNorm, throttle, skidAmount, nitroActive) {
+      updateDrive(active, rpmNorm, throttle, skidAmount, nitroActive, isBike = false) {
         if (!this.started || !this.ctx) return;
         const now = this.ctx.currentTime;
         if (!active) {
@@ -3694,10 +3887,14 @@
           this.nitroGain.gain.setTargetAtTime(0, now, 0.05);
           return;
         }
-        const baseFreq = 46 + rpmNorm * 145;
+        const baseFreq = (isBike ? 58 : 46) + rpmNorm * (isBike ? 178 : 145);
         this.engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.03);
-        this.engineOsc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.03);
-        this.engineFilter.frequency.setTargetAtTime(240 + rpmNorm * 1150 + throttle * 300, now, 0.04);
+        this.engineOsc2.frequency.setTargetAtTime(baseFreq * (isBike ? 1.5 : 1.98), now, 0.03);
+        this.engineFilter.frequency.setTargetAtTime(
+          (isBike ? 280 : 240) + rpmNorm * (isBike ? 1350 : 1150) + throttle * (isBike ? 380 : 300),
+          now,
+          0.04
+        );
         this.engineGain.gain.setTargetAtTime(0.11 + throttle * 0.09 + rpmNorm * 0.06, now, 0.04);
         this.skidGain.gain.setTargetAtTime(Math.min(0.26, skidAmount * 0.25), now, 0.04);
         this.nitroGain.gain.setTargetAtTime(nitroActive ? 0.22 : 0, now, 0.05);
@@ -3781,6 +3978,31 @@
           g.connect(this.master);
           osc.start(t0);
           osc.stop(t0 + 0.17);
+        });
+      }
+
+      playLanding(impact = 0.6) {
+        if (!this.started || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const vol = clamp(0.18 + impact * 0.28, 0.15, 0.5);
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(86 + impact * 32, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.22);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playStunt(tier = 1) {
+        if (!this.started || !this.ctx) return;
+        const notes = tier >= 3 ? [659.25, 880, 1174.66, 1567.98] : tier === 2 ? [587.33, 783.99, 1046.5] : [523.25, 783.99];
+        notes.forEach((f, idx) => {
+          setTimeout(() => this.playBeep(f, 0.14), idx * 60);
         });
       }
 
@@ -3925,6 +4147,34 @@
       gas: false, brake: false, left: false, right: false, drift: false, nitro: false
     };
 
+    const touchKeys = {
+      gas: false, brake: false, left: false, right: false, drift: false, nitro: false
+    };
+
+    const activeTouchPointers = new Map();
+
+    function isTouchCapableDevice() {
+      const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      const touchScreen = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      return coarse || (touchScreen && window.innerWidth <= 1366);
+    }
+
+    let lastInputMode = isTouchCapableDevice() ? 'touch' : 'keyboard';
+
+    function syncTouchKeys() {
+      Object.keys(touchKeys).forEach(k => { touchKeys[k] = false; });
+      document.querySelectorAll('.touch-btn').forEach(b => b.classList.remove('pressed'));
+      activeTouchPointers.forEach(({ el, key }) => {
+        if (key in touchKeys) touchKeys[key] = true;
+        if (el) el.classList.add('pressed');
+      });
+    }
+
+    function clearTouchInputs() {
+      activeTouchPointers.clear();
+      syncTouchKeys();
+    }
+
     const padInput = {
       connected: false,
       name: '',
@@ -3937,12 +4187,19 @@
     };
 
     function getEffectiveInput() {
-      const throttle = clamp(Math.max(keys.gas ? 1 : 0, padInput.gas), 0, 1);
-      const brake = clamp(Math.max(keys.brake ? 1 : 0, padInput.brake), 0, 1);
-      const kbSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+      const gasPressed = keys.gas || touchKeys.gas;
+      const brakePressed = keys.brake || touchKeys.brake;
+      const leftPressed = keys.left || touchKeys.left;
+      const rightPressed = keys.right || touchKeys.right;
+      const driftPressed = keys.drift || touchKeys.drift;
+      const nitroPressed = keys.nitro || touchKeys.nitro;
+
+      const throttle = clamp(Math.max(gasPressed ? 1 : 0, padInput.gas), 0, 1);
+      const brake = clamp(Math.max(brakePressed ? 1 : 0, padInput.brake), 0, 1);
+      const kbSteer = (leftPressed ? 1 : 0) - (rightPressed ? 1 : 0);
       const steer = clamp(kbSteer + padInput.steer, -1, 1);
-      const drift = Boolean(keys.drift || padInput.drift);
-      const nitro = Boolean(keys.nitro || padInput.nitro);
+      const drift = Boolean(driftPressed || padInput.drift);
+      const nitro = Boolean(nitroPressed || padInput.nitro);
       return {
         throttle,
         brake,
@@ -4128,14 +4385,16 @@
       const profile = getAIDifficultyProfile(difficulty);
       const playerPI = getCarPI(playerCarDef).pi;
       const targetPI = clamp(playerPI + profile.piOffset, 640, 999);
+      const playerIsBike = playerCarDef.bodyType === 'dirtbike';
       const pool = CARS.filter(c => c.id !== playerCarDef.id);
       const ranked = pool
         .map(c => {
           const pi = getCarPI(c).pi;
-          // Prefer cars near or above targetPI; penalize cars much weaker than the player
+          // Prefer cars near or above targetPI; strongly favor dirt bikes when riding a dirt bike
           const delta = pi - targetPI;
           const penalty = delta < 0 ? Math.abs(delta) * 1.45 : delta * 0.75;
-          return { car: c, pi, score: penalty + Math.random() * 18 };
+          const bikeBonus = (playerIsBike && c.bodyType === 'dirtbike') ? -140 : 0;
+          return { car: c, pi, score: penalty + bikeBonus + Math.random() * 18 };
         })
         .sort((a, b) => a.score - b.score)
         .slice(0, count);
@@ -4168,12 +4427,20 @@
         spoiler: customCfg.spoiler || 'street',
         showNameTag,
         x: posX,
+        y: samp.y || 0,
+        groundY: samp.y || 0,
         z: posZ,
         vx: 0,
+        vy: 0,
         vz: 0,
+        airborne: false,
+        airTime: 0,
         heading,
         steerVisual: 0,
         latSpeedVisual: 0,
+        leanVisual: 0,
+        pitchVisual: Math.atan(samp.slope || 0),
+        wheelSpin: 0,
         braking: false,
         speed: 0,
         nitro: 100,
@@ -4206,6 +4473,8 @@
       }
       document.getElementById('countdown-banner').style.display = 'none';
       document.getElementById('alert-banner').style.display = 'none';
+      const airB = document.getElementById('hud-air-badge');
+      if (airB) airB.style.display = 'none';
       smokeData.forEach(p => { p.active = false; });
       game.cars = [];
       game.player = null;
@@ -4262,6 +4531,7 @@
           const remote = createCarActor(def, custom, false, info.name, gridIdx, true);
           remote.isRemote = true;
           remote.targetX = remote.x;
+          remote.targetY = remote.y;
           remote.targetZ = remote.z;
           remote.targetH = remote.heading;
           remote.targetVx = 0;
@@ -4298,7 +4568,7 @@
           const savedGhost = saveData.ghosts[trackDef.id];
           if (savedGhost && savedGhost.length > 2) {
             game.ghostSamples = savedGhost;
-            game.ghostCar = { x: player.x, z: player.z, h: player.heading, color: '#06b6d4' };
+            game.ghostCar = { x: player.x, y: player.y || 0, z: player.z, h: player.heading, color: '#06b6d4' };
           } else {
             game.ghostSamples = [];
             game.ghostCar = null;
@@ -4329,7 +4599,7 @@
 
       realRenderer.smoothCamYaw = null;
       const camBtn = document.getElementById('btn-hud-cam');
-      if (camBtn) camBtn.innerHTML = CAM_LABELS[game.cameraMode];
+      if (camBtn) camBtn.innerHTML = getCameraLabel(game.cameraMode);
       updateHudStatic();
       showScreen('race');
     }
@@ -4572,6 +4842,7 @@
         const eff = getEffectiveInput();
         room.sendState({
           x: Number(p.x.toFixed(2)),
+          y: Number((p.y || 0).toFixed(2)),
           z: Number(p.z.toFixed(2)),
           h: Number(p.heading.toFixed(3)),
           vx: Number(p.vx.toFixed(2)),
@@ -4591,6 +4862,7 @@
         r.targetZ += (r.targetVz || 0) * Math.min(dt, 0.05) * 0.45;
         const k = 1 - Math.exp(-16 * dt);
         r.x += (r.targetX - r.x) * k;
+        r.y = (r.y ?? 0) + ((r.targetY ?? r.y ?? 0) - (r.y ?? 0)) * k;
         r.z += (r.targetZ - r.z) * k;
         let dh = r.targetH - r.heading;
         dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -4598,11 +4870,16 @@
         r.steerVisual = damp(r.steerVisual, (r.targetSteer || 0) * 0.42, 12, dt);
         if (r.drifting && Math.random() < 0.6) {
           const rFwdX = Math.sin(r.heading), rFwdZ = Math.cos(r.heading);
-          const rLeftX = Math.cos(r.heading), rLeftZ = -Math.sin(r.heading);
-          const rx = r.x - rFwdX * 1.5;
-          const rz = r.z - rFwdZ * 1.5;
-          spawnSmoke(rx + rLeftX * 0.75, 0.25, rz + rLeftZ * 0.75, -(r.targetVx || 0) * 0.1, -(r.targetVz || 0) * 0.1);
-          spawnSmoke(rx - rLeftX * 0.75, 0.25, rz - rLeftZ * 0.75, -(r.targetVx || 0) * 0.1, -(r.targetVz || 0) * 0.1);
+          const sy = (r.y || 0) + 0.25;
+          if (r.carDef?.bodyType === 'dirtbike') {
+            spawnSmoke(r.x - rFwdX * 1.15, sy, r.z - rFwdZ * 1.15, -(r.targetVx || 0) * 0.12, -(r.targetVz || 0) * 0.12);
+          } else {
+            const rLeftX = Math.cos(r.heading), rLeftZ = -Math.sin(r.heading);
+            const rx = r.x - rFwdX * 1.5;
+            const rz = r.z - rFwdZ * 1.5;
+            spawnSmoke(rx + rLeftX * 0.75, sy, rz + rLeftZ * 0.75, -(r.targetVx || 0) * 0.1, -(r.targetVz || 0) * 0.1);
+            spawnSmoke(rx - rLeftX * 0.75, sy, rz - rLeftZ * 0.75, -(r.targetVx || 0) * 0.1, -(r.targetVz || 0) * 0.1);
+          }
         }
       });
     }
@@ -4851,6 +5128,12 @@
         }
       }
 
+      // Pre-step surface elevation & contact state
+      const prevSurf = sampleTrackSurface(activeTrackData, car.x, car.z, car.trackIdx);
+      const prevSamp = activeTrackData.samples[prevSurf.idx % activeTrackData.sampleCount];
+      if (typeof car.y !== 'number') car.y = prevSurf.surfaceY;
+      const wasGrounded = !car.airborne && car.y <= prevSurf.surfaceY + 0.22;
+
       // Forward & Right unit vectors in world XZ
       const fwdX = Math.sin(car.heading);
       const fwdZ = Math.cos(car.heading);
@@ -4872,42 +5155,58 @@
       const accelForce = phys.accel * upgAccelMult * aiAccelMult * damageMult * (padBoosting ? 1.75 : car.nitroActive ? 1.55 : 1.0);
       const effThrottle = padBoosting ? Math.max(throttle, 0.92) : throttle;
 
-      // Acceleration / Braking / Reverse
-      if (effThrottle > 0) {
-        const speedFactor = 1.0 - Math.pow(Math.max(0, fwdSpeed) / maxSpd, 1.8) * 0.65;
-        fwdSpeed += effThrottle * accelForce * Math.max(0.25, speedFactor) * dt;
-      }
-      if (brake > 0) {
-        if (fwdSpeed > 2) {
-          fwdSpeed -= brake * phys.brake * dt;
-        } else {
-          fwdSpeed -= brake * (phys.accel * 0.55) * dt;
-          if (fwdSpeed < -18) fwdSpeed = -18;
+      if (wasGrounded) {
+        // Acceleration / Braking / Reverse on ground or ramp
+        if (effThrottle > 0) {
+          const speedFactor = 1.0 - Math.pow(Math.max(0, fwdSpeed) / maxSpd, 1.8) * 0.65;
+          fwdSpeed += effThrottle * accelForce * Math.max(0.25, speedFactor) * dt;
         }
+        if (brake > 0) {
+          if (fwdSpeed > 2) {
+            fwdSpeed -= brake * phys.brake * dt;
+          } else {
+            fwdSpeed -= brake * (phys.accel * 0.55) * dt;
+            if (fwdSpeed < -18) fwdSpeed = -18;
+          }
+        }
+        // Uphill climb resistance & downhill gravity speed boost
+        const slopeFacing = fwdX * prevSamp.tangent.x + fwdZ * prevSamp.tangent.z;
+        const slopeAlongHeading = clamp(prevSurf.surfaceSlope * slopeFacing, -0.45, 0.45);
+        if (slopeAlongHeading > 0.01) {
+          fwdSpeed -= Math.min(9.5, slopeAlongHeading * 14.5) * dt;
+        } else if (slopeAlongHeading < -0.01) {
+          fwdSpeed += Math.min(16, -slopeAlongHeading * 22.0) * dt;
+        }
+        if (throttle === 0 && brake === 0) {
+          fwdSpeed *= Math.exp(-0.9 * dt);
+        }
+        const downhillCap = slopeAlongHeading < -0.05 ? maxSpd * 1.12 : maxSpd;
+        fwdSpeed = clamp(fwdSpeed, -18, downhillCap);
+      } else {
+        // Minimal air drag preserves launch velocity in flight
+        fwdSpeed *= Math.exp(-0.18 * dt);
+        fwdSpeed = clamp(fwdSpeed, -18, maxSpd * 1.18);
       }
 
-      // Drag & rolling resistance
-      if (throttle === 0 && brake === 0) {
-        fwdSpeed *= Math.exp(-0.9 * dt);
-      }
-      fwdSpeed = clamp(fwdSpeed, -18, maxSpd);
-
-      // Speed-sensitive steering
+      // Speed-sensitive steering (lighter air-control when airborne)
       const absSpd = Math.abs(fwdSpeed);
       const speedSteerScale = clamp(absSpd / 10, 0, 1) * (1 - clamp(absSpd / 130, 0, 0.42));
       const reverseSign = fwdSpeed >= -0.5 ? 1 : -1;
-      const driftTurnBoost = handbrake ? 1.38 : 1.0;
-      const yawRate = steerIn * phys.turnRate * upgTurnMult * aiTurnMult * speedSteerScale * driftTurnBoost * reverseSign;
+      const driftTurnBoost = wasGrounded && handbrake ? 1.38 : 1.0;
+      const airSteerScale = wasGrounded ? 1.0 : 0.28;
+      const yawRate = steerIn * phys.turnRate * upgTurnMult * aiTurnMult * speedSteerScale * driftTurnBoost * airSteerScale * reverseSign;
       car.heading += yawRate * dt;
 
-      // Lateral grip & drift physics
-      const grip = (handbrake ? phys.grip * 0.28 : phys.grip * upgGripMult * aiGripMult) * rainGripMult;
+      // Lateral grip & drift physics (light air drift when airborne)
+      const grip = wasGrounded
+        ? (handbrake ? phys.grip * 0.28 : phys.grip * upgGripMult * aiGripMult) * rainGripMult
+        : 0.45;
       latSpeed *= Math.exp(-grip * dt);
-      if (handbrake && absSpd > 14) {
+      if (wasGrounded && handbrake && absSpd > 14) {
         fwdSpeed *= Math.exp(-0.65 * dt);
       }
 
-      car.drifting = Math.abs(latSpeed) > 4.2 && absSpd > 14;
+      car.drifting = wasGrounded && Math.abs(latSpeed) > 4.2 && absSpd > 14;
 
       // Reconstruct world velocity using updated heading
       const nFwdX = Math.sin(car.heading);
@@ -4945,22 +5244,96 @@
         }
       }
 
-      // On-track hazard collisions (cones knock away softly, solids slam speed)
+      // Ballistic vertical physics: hill crests, kickers, tabletops, sky bridges, whoops & landings
+      const surf = sampleTrackSurface(activeTrackData, car.x, car.z, car.trackIdx);
+      const surfSamp = activeTrackData.samples[surf.idx % activeTrackData.sampleCount];
+      const travelAlongTrack = car.vx * surfSamp.tangent.x + car.vz * surfSamp.tangent.z;
+      const GRAVITY = 23.5;
+
+      if (wasGrounded) {
+        const prevTravel = car.vx * prevSamp.tangent.x + car.vz * prevSamp.tangent.z;
+        const rampVy = clamp(prevSurf.surfaceSlope * prevTravel, -14, 17.5);
+        // Add subtle motocross suspension pop off steep whoops or kicker lips
+        const lipPop = prevSurf.onRamp && prevSurf.onRamp.kind === 'kicker' && prevSurf.surfaceSlope > 0.14
+          ? clamp(Math.abs(prevTravel) * 0.12, 0, 3.8)
+          : 0;
+        const launchVy = rampVy + lipPop;
+        const ballisticY = car.y + launchVy * dt - 0.5 * GRAVITY * dt * dt;
+
+        if (ballisticY > surf.surfaceY + 0.14 && Math.abs(prevTravel) > 15) {
+          car.airborne = true;
+          car.airTime = dt;
+          car.y = ballisticY;
+          car.vy = launchVy - GRAVITY * dt;
+        } else {
+          car.airborne = false;
+          car.airTime = 0;
+          car.y = surf.surfaceY;
+          car.vy = clamp(surf.surfaceSlope * travelAlongTrack, -16, 17.5);
+        }
+      } else {
+        car.vy = (car.vy || 0) - GRAVITY * dt;
+        car.y += car.vy * dt;
+        car.airTime = (car.airTime || 0) + dt;
+        if (car.y <= surf.surfaceY) {
+          const groundVy = surf.surfaceSlope * travelAlongTrack;
+          const relDrop = Math.max(0, groundVy - car.vy);
+          const landedAir = car.airTime || 0;
+          car.y = surf.surfaceY;
+          car.vy = clamp(groundVy, -16, 17.5);
+          car.airborne = false;
+          car.airTime = 0;
+
+          if (landedAir >= 0.34) {
+            for (let dI = 0; dI < 5; dI++) {
+              spawnSmoke(
+                car.x + (Math.random() - 0.5) * 1.8,
+                surf.surfaceY + 0.25,
+                car.z + (Math.random() - 0.5) * 1.8,
+                -car.vx * 0.12 + (Math.random() - 0.5) * 5,
+                -car.vz * 0.12 + (Math.random() - 0.5) * 5
+              );
+            }
+            if (car.isPlayer) {
+              const impNorm = clamp(relDrop / 16, 0.25, 1.0);
+              audio.playLanding(impNorm);
+              rumblePad(impNorm * 0.78, impNorm * 0.5, 150, 45);
+              if (landedAir >= 0.45) {
+                const tier = landedAir >= 1.25 ? 3 : landedAir >= 0.85 ? 2 : 1;
+                const bonusCr = tier === 3 ? 200 : tier === 2 ? 100 : 50;
+                const bonusNos = tier === 3 ? 35 : tier === 2 ? 22 : 12;
+                car.nitro = Math.min(100, car.nitro + bonusNos);
+                saveData.coins += bonusCr;
+                game.sessionCoins += bonusCr;
+                persistSave();
+                audio.playStunt(tier);
+                const label = tier === 3 ? `MEGA JUMP! +${bonusCr} Cr` : tier === 2 ? `BIG AIR! +${bonusCr} Cr` : `AIR TIME! +${bonusCr} Cr`;
+                showBanner(label, 'stunt', 1.45);
+              }
+            }
+          }
+        }
+      }
+      car.groundY = surf.surfaceY;
+
+      // On-track hazard collisions (fly cleanly over hazards while high airborne!)
       const hzList = activeTrackData.hazards;
       for (let hzI = 0; hzI < hzList.length; hzI++) {
         const hz = hzList[hzI];
         if (hz.hit) continue;
+        if (car.y > (hz.y ?? 0) + 1.45) continue;
         const dxh = car.x - hz.x;
         const dzh = car.z - hz.z;
         const hzR = hz.kind === 'cone' ? 1.0 : hz.kind === 'tires' ? 1.5 : hz.kind === 'barrel' ? 1.2 : 1.9;
         if (dxh * dxh + dzh * dzh > (hzR + 1.3) * (hzR + 1.3)) continue;
         hz.hit = true;
         const spd = Math.hypot(car.vx, car.vz);
+        const hY = (hz.y ?? surf.surfaceY) + 0.35;
         if (hz.kind === 'cone') {
           car.vx *= 0.985;
           car.vz *= 0.985;
           for (let dI = 0; dI < 4; dI++) {
-            spawnSmoke(hz.x + (Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 0.5, hz.z + (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+            spawnSmoke(hz.x + (Math.random() - 0.5) * 1.6, hY + Math.random() * 0.5, hz.z + (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
           }
           if (car.isPlayer) {
             audio.playCrash(0.22);
@@ -4977,7 +5350,7 @@
           car.vx += nxh * 4.5;
           car.vz += nzh * 4.5;
           for (let dI = 0; dI < 8; dI++) {
-            spawnSmoke(hz.x + (Math.random() - 0.5) * 2.4, 0.3 + Math.random() * 0.9, hz.z + (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+            spawnSmoke(hz.x + (Math.random() - 0.5) * 2.4, hY + Math.random() * 0.9, hz.z + (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
           }
           if (car.isPlayer) {
             const impact = Math.min(1, spd / 40);
@@ -5005,6 +5378,7 @@
       if (bpList && car.boostPadCooldown <= 0) {
         for (let bI = 0; bI < bpList.length; bI++) {
           const pad = bpList[bI];
+          if (Math.abs((car.y || 0) - (pad.y || 0)) > 2.6) continue;
           const dxp = car.x - pad.x;
           const dzp = car.z - pad.z;
           const along = dxp * pad.tx + dzp * pad.tz;
@@ -5029,7 +5403,7 @@
         }
       }
 
-      // Coin pickups (extra cash for player)
+      // 3D Coin pickups (roadside & floating aerial jump arcs!)
       const coinList = activeTrackData.coinPickups;
       if (car.isPlayer && coinList) {
         for (let cI = 0; cI < coinList.length; cI++) {
@@ -5037,7 +5411,8 @@
           if (coin.collected) continue;
           const dxc = car.x - coin.x;
           const dzc = car.z - coin.z;
-          if (dxc * dxc + dzc * dzc <= 2.9 * 2.9) {
+          const dyc = (car.y + 0.95) - (coin.baseY ?? 1.05);
+          if (dxc * dxc + dzc * dzc <= 3.1 * 3.1 && Math.abs(dyc) <= 2.7) {
             coin.collected = true;
             coin.respawnTimer = 15.0;
             saveData.coins += coin.value;
@@ -5045,31 +5420,55 @@
             persistSave();
             audio.playCoinPickup();
             rumblePad(0.28, 0.45, 95, 25);
-            showBanner(`+${coin.value} COINS!`, true, 0.9);
+            showBanner(coin.value >= 75 ? `AIR COIN +${coin.value}!` : `+${coin.value} COINS!`, true, 0.9);
           }
         }
       }
 
-      // Visual motion state for real-life 2D renderer
+      // Visual motion state for 3D & 2D renderers (terrain pitch & ballistic flight tilt for both cars and bikes)
+      const isBike = car.carDef?.bodyType === 'dirtbike';
       car.steerVisual = damp(car.steerVisual, steerIn * 0.42, 12, dt);
       car.latSpeedVisual = damp(car.latSpeedVisual, clamp(latSpeed * 0.004, -0.045, 0.045), 10, dt);
-      car.braking = brake > 0 || handbrake;
+      car.wheelSpin = (car.wheelSpin || 0) + fwdSpeed * dt * 2.55;
+      const targetLean = isBike
+        ? clamp(steerIn * (car.airborne ? 0.25 : 0.42) - (car.airborne ? 0 : latSpeed * 0.018), -0.56, 0.56)
+        : 0;
+      car.leanVisual = damp(car.leanVisual || 0, targetLean, 9, dt);
+
+      const terrainSign = (nFwdX * surfSamp.tangent.x + nFwdZ * surfSamp.tangent.z) >= 0 ? 1 : -1;
+      const terrainPitch = car.airborne
+        ? Math.atan(clamp(car.vy / Math.max(16, Math.abs(fwdSpeed)), -0.38, 0.44))
+        : Math.atan(clamp(surf.surfaceSlope * terrainSign, -0.45, 0.45));
+      const bikeWheelie = isBike
+        ? clamp((brake > 0 && !car.airborne ? -0.14 : (padBoosting || car.nitroActive) ? 0.18 : (effThrottle > 0.5 && fwdSpeed < 24 && !car.airborne ? 0.15 : effThrottle * 0.05)), -0.18, 0.24)
+        : 0;
+      car.pitchVisual = damp(car.pitchVisual || 0, clamp(terrainPitch + bikeWheelie, -0.48, 0.52), 10, dt);
+      car.braking = !car.airborne && (brake > 0 || handbrake);
 
       if (car.drifting && Math.random() < 0.72) {
-        const rearX = car.x - nFwdX * 1.5;
-        const rearZ = car.z - nFwdZ * 1.5;
-        spawnSmoke(rearX + nLeftX * 0.75, 0.25, rearZ + nLeftZ * 0.75, -car.vx * 0.12, -car.vz * 0.12);
-        spawnSmoke(rearX - nLeftX * 0.75, 0.25, rearZ - nLeftZ * 0.75, -car.vx * 0.12, -car.vz * 0.12);
+        const sY = surf.surfaceY + 0.24;
+        if (isBike) {
+          const rearX = car.x - nFwdX * 1.15;
+          const rearZ = car.z - nFwdZ * 1.15;
+          spawnSmoke(rearX, sY, rearZ, -car.vx * 0.14, -car.vz * 0.14);
+        } else {
+          const rearX = car.x - nFwdX * 1.5;
+          const rearZ = car.z - nFwdZ * 1.5;
+          spawnSmoke(rearX + nLeftX * 0.75, sY, rearZ + nLeftZ * 0.75, -car.vx * 0.12, -car.vz * 0.12);
+          spawnSmoke(rearX - nLeftX * 0.75, sY, rearZ - nLeftZ * 0.75, -car.vx * 0.12, -car.vz * 0.12);
+        }
       }
     }
 
     function resolveCarCollisions() {
       const cars = game.cars;
-      const minDist = 2.6;
       const upgArmorMult = Math.max(0.3, 1 - ((saveData.upgrades && saveData.upgrades.armor) || 0) * 0.22);
       for (let i = 0; i < cars.length; i++) {
         for (let j = i + 1; j < cars.length; j++) {
           const a = cars[i], b = cars[j];
+          const aBike = a.carDef?.bodyType === 'dirtbike';
+          const bBike = b.carDef?.bodyType === 'dirtbike';
+          const minDist = (aBike && bBike) ? 1.85 : (aBike || bBike) ? 2.25 : 2.6;
           const dx = b.x - a.x;
           const dz = b.z - a.z;
           const d2 = dx * dx + dz * dz;
@@ -5102,7 +5501,10 @@
       // Online remote vs local player collision (soft pushback on local player)
       if (game.mode === 'online' && game.player && game.totalTime > 2.5) {
         const p = game.player;
+        const pBike = p.carDef?.bodyType === 'dirtbike';
         game.online.remotes.forEach(r => {
+          const rBike = r.carDef?.bodyType === 'dirtbike';
+          const minDist = (pBike && rBike) ? 1.85 : (pBike || rBike) ? 2.25 : 2.6;
           const dx = p.x - r.x;
           const dz = p.z - r.z;
           const d2 = dx * dx + dz * dz;
@@ -5136,10 +5538,10 @@
     // 8. BANNER, HUD & MINIMAP RENDERING
     // =========================================================================
     let bannerTimer = 0;
-    function showBanner(text, isPit = false, duration = 1.5) {
+    function showBanner(text, variant = false, duration = 1.5) {
       const el = document.getElementById('alert-banner');
       el.textContent = text;
-      el.className = isPit ? 'pit' : '';
+      el.className = variant === 'stunt' ? 'stunt' : variant ? 'pit' : '';
       el.style.display = 'block';
       bannerTimer = duration;
     }
@@ -5303,6 +5705,17 @@
         document.getElementById('hud-lap').textContent = `LAP ${p.lap}`;
       }
 
+      // Live airtime indicator during jumps
+      const airBadge = document.getElementById('hud-air-badge');
+      if (airBadge) {
+        if (p.airborne && (p.airTime || 0) >= 0.14) {
+          airBadge.style.display = 'block';
+          airBadge.textContent = `AIR TIME ${(p.airTime || 0).toFixed(2)}s`;
+        } else {
+          airBadge.style.display = 'none';
+        }
+      }
+
       // Wrong way detection
       const samp = activeTrackData.samples[p.trackIdx];
       const dot = Math.sin(p.heading) * samp.tangent.x + Math.cos(p.heading) * samp.tangent.z;
@@ -5322,7 +5735,7 @@
       }
 
       drawMinimap();
-      audio.updateDrive(game.raceActive, rpmNorm, eff.throttle, p.drifting ? 1 : 0, isBoostActive);
+      audio.updateDrive(game.raceActive, rpmNorm, eff.throttle, p.drifting ? 1 : 0, isBoostActive, p.carDef?.bodyType === 'dirtbike');
     }
 
     // =========================================================================
@@ -5333,10 +5746,16 @@
       'Cockpit<span class="kb-hint"> (C)</span>',
       'Drone<span class="kb-hint"> (C)</span>'
     ];
+    function getCameraLabel(mode) {
+      if (mode === 1 && game.player?.carDef?.bodyType === 'dirtbike') {
+        return 'Helmet POV<span class="kb-hint"> (C)</span>';
+      }
+      return CAM_LABELS[mode] || CAM_LABELS[0];
+    }
     function cycleCameraMode() {
       game.cameraMode = (game.cameraMode + 1) % 3;
       const btn = document.getElementById('btn-hud-cam');
-      if (btn) btn.innerHTML = CAM_LABELS[game.cameraMode];
+      if (btn) btn.innerHTML = getCameraLabel(game.cameraMode);
     }
 
     function updateCamera(dt) {
@@ -5367,6 +5786,7 @@
     function showScreen(name) {
       game.screen = name;
       clearGamepadFocus();
+      if (name !== 'race') clearTouchInputs();
       Object.entries(screens).forEach(([k, el]) => {
         if (k === 'race') {
           el.classList.toggle('active', name === 'race' || name === 'pause' || name === 'results');
@@ -5408,6 +5828,10 @@
         document.getElementById('btn-pause-restart').textContent = game.mode === 'online' ? 'Return to Lobby' : 'Restart Race';
       } else if (name === 'results') {
         document.getElementById('btn-res-again').textContent = game.mode === 'online' ? 'Back to Lobby' : 'Race Again';
+      }
+
+      if (padInput.connected && name !== 'race') {
+        requestAnimationFrame(() => focusDefaultGamepadControl());
       }
     }
 
@@ -5664,22 +6088,32 @@
 
       const carWrap = document.getElementById('setup-cars');
       carWrap.innerHTML = '';
-      CARS.forEach(c => {
-        const unlocked = isCarUnlocked(c);
-        const btn = document.createElement('button');
-        btn.className = `mini-car-btn${saveData.selectedCar === c.id ? ' active' : ''}${unlocked ? '' : ' locked'}`;
-        btn.disabled = !unlocked;
-        const sub = unlocked ? c.subtitle : (c.unlockType === 'wins' ? `Locked · ${c.winsReq} Wins` : `Locked · ${c.cost} Coins`);
-        btn.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;"><span class="mini-car-name">${c.name}</span>${renderPIBadge(c)}</div><span class="mini-car-sub">${sub}</span>`;
-        btn.onclick = () => {
-          saveData.selectedCar = c.id;
-          persistSave();
-          if (isOnline && room) {
-            room.updateProfile(onlineProfile());
-          }
-          renderSetup();
-        };
-        carWrap.appendChild(btn);
+      [
+        { label: 'Dirt Bikes (Free)', list: CARS.filter(c => c.bodyType === 'dirtbike') },
+        { label: 'Cars', list: CARS.filter(c => c.bodyType !== 'dirtbike') }
+      ].forEach(group => {
+        if (!group.list.length) return;
+        const hdr = document.createElement('div');
+        hdr.className = 'vehicle-group-label';
+        hdr.textContent = group.label;
+        carWrap.appendChild(hdr);
+        group.list.forEach(c => {
+          const unlocked = isCarUnlocked(c);
+          const btn = document.createElement('button');
+          btn.className = `mini-car-btn${saveData.selectedCar === c.id ? ' active' : ''}${unlocked ? '' : ' locked'}`;
+          btn.disabled = !unlocked;
+          const sub = unlocked ? c.subtitle : (c.unlockType === 'wins' ? `Locked · ${c.winsReq} Wins` : `Locked · ${c.cost} Coins`);
+          btn.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;"><span class="mini-car-name">${c.name}</span>${renderPIBadge(c)}</div><span class="mini-car-sub">${sub}</span>`;
+          btn.onclick = () => {
+            saveData.selectedCar = c.id;
+            persistSave();
+            if (isOnline && room) {
+              room.updateProfile(onlineProfile());
+            }
+            renderSetup();
+          };
+          carWrap.appendChild(btn);
+        });
       });
 
       const selCar = CARS.find(c => c.id === saveData.selectedCar) || CARS[0];
@@ -5924,6 +6358,7 @@
             const r = game.online.remotes.get(st.id);
             if (!r) return;
             r.targetX = st.x; r.targetZ = st.z; r.targetH = st.h;
+            if (typeof st.y === 'number') r.targetY = st.y;
             r.targetVx = st.vx || 0; r.targetVz = st.vz || 0;
             r.speed = st.v; r.lap = st.lap; r.s = st.s;
             r.nitroActive = st.n; r.drifting = st.d;
@@ -5973,31 +6408,42 @@
 
       const listEl = document.getElementById('garage-car-list');
       listEl.innerHTML = '';
-      CARS.forEach(c => {
-        const unlocked = isCarUnlocked(c);
-        const isSel = saveData.selectedCar === c.id;
-        const btn = document.createElement('button');
-        btn.className = `garage-car-item${game.garageCarId === c.id ? ' active' : ''}`;
-        const badge = isSel ? 'Equipped' : unlocked ? 'Owned' : (c.unlockType === 'wins' ? `${c.winsReq} Wins` : `${c.cost} Cr`);
-        btn.innerHTML = `
-          <div class="garage-car-head">
-            <span class="garage-car-title">${c.name}</span>
-            ${renderPIBadge(c)}
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">
-            <span class="garage-car-class">${c.subtitle}</span>
-            <span class="tabular" style="font-size:0.72rem; color:${isSel ? 'var(--accent)' : unlocked ? 'var(--cyan)' : 'var(--text-muted)'};">${badge}</span>
-          </div>
-        `;
-        btn.onclick = () => {
-          game.garageCarId = c.id;
-          spawnShowcaseCar(c.id);
-          renderGarage();
-        };
-        listEl.appendChild(btn);
+      [
+        { label: 'Dirt Bikes (Free)', list: CARS.filter(c => c.bodyType === 'dirtbike') },
+        { label: 'Cars', list: CARS.filter(c => c.bodyType !== 'dirtbike') }
+      ].forEach(group => {
+        if (!group.list.length) return;
+        const hdr = document.createElement('div');
+        hdr.className = 'vehicle-group-label';
+        hdr.textContent = group.label;
+        listEl.appendChild(hdr);
+        group.list.forEach(c => {
+          const unlocked = isCarUnlocked(c);
+          const isSel = saveData.selectedCar === c.id;
+          const btn = document.createElement('button');
+          btn.className = `garage-car-item${game.garageCarId === c.id ? ' active' : ''}`;
+          const badge = isSel ? 'Equipped' : (c.unlockType === 'free' ? 'Free' : unlocked ? 'Owned' : (c.unlockType === 'wins' ? `${c.winsReq} Wins` : `${c.cost} Cr`));
+          btn.innerHTML = `
+            <div class="garage-car-head">
+              <span class="garage-car-title">${c.name}</span>
+              ${renderPIBadge(c)}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">
+              <span class="garage-car-class">${c.subtitle}</span>
+              <span class="tabular" style="font-size:0.72rem; color:${isSel ? 'var(--accent)' : unlocked ? 'var(--cyan)' : 'var(--text-muted)'};">${badge}</span>
+            </div>
+          `;
+          btn.onclick = () => {
+            game.garageCarId = c.id;
+            spawnShowcaseCar(c.id);
+            renderGarage();
+          };
+          listEl.appendChild(btn);
+        });
       });
 
       const car = CARS.find(c => c.id === game.garageCarId) || CARS[0];
+      const isBike = car.bodyType === 'dirtbike';
       const unlocked = isCarUnlocked(car);
       const custom = saveData.custom[car.id] || { color: car.defaultColor, wheels: '5spoke', spoiler: 'street' };
 
@@ -6006,10 +6452,15 @@
       document.getElementById('garage-selected-desc').textContent = car.subtitle;
       renderStatBars(document.getElementById('garage-stats'), car.stats);
 
+      const wheelsLabel = document.getElementById('garage-wheels-label');
+      if (wheelsLabel) wheelsLabel.textContent = isBike ? 'Rim Finish' : 'Wheel Design';
+      const spoilersLabel = document.getElementById('garage-spoilers-label');
+      if (spoilersLabel) spoilersLabel.textContent = isBike ? 'Bike Kit & Guard' : 'Rear Spoiler';
+
       const actBtn = document.getElementById('btn-garage-action');
       if (unlocked) {
         actBtn.disabled = saveData.selectedCar === car.id;
-        actBtn.textContent = saveData.selectedCar === car.id ? 'Currently Equipped' : 'Equip Car';
+        actBtn.textContent = saveData.selectedCar === car.id ? 'Currently Equipped' : (isBike ? 'Equip Bike' : 'Equip Car');
         actBtn.onclick = () => {
           saveData.selectedCar = car.id;
           persistSave();
@@ -6051,12 +6502,13 @@
         paintWrap.appendChild(sw);
       });
 
+      const bikeWheelNames = { '5spoke': 'Brushed Alloy', mesh: 'Gold Excel', deep: 'Crimson Pro', aero: 'Stealth Carbon' };
       const wheelWrap = document.getElementById('garage-wheels');
       wheelWrap.innerHTML = '';
       WHEEL_STYLES.forEach(w => {
         const wb = document.createElement('button');
         wb.className = `opt-btn${custom.wheels === w.id ? ' active' : ''}`;
-        wb.textContent = w.name;
+        wb.textContent = isBike ? (bikeWheelNames[w.id] || w.name) : w.name;
         wb.onclick = () => {
           saveData.custom[car.id].wheels = w.id;
           persistSave();
@@ -6066,12 +6518,13 @@
         wheelWrap.appendChild(wb);
       });
 
+      const bikeKitNames = { none: 'Stock Enduro', street: 'Factory MX', gt: 'Dual Exhaust + Guards', ducktail: 'Baja Rally Screen' };
       const spWrap = document.getElementById('garage-spoilers');
       spWrap.innerHTML = '';
       SPOILER_STYLES.forEach(sp => {
         const sb = document.createElement('button');
         sb.className = `opt-btn${custom.spoiler === sp.id ? ' active' : ''}`;
-        sb.textContent = sp.name;
+        sb.textContent = isBike ? (bikeKitNames[sp.id] || sp.name) : sp.name;
         sb.onclick = () => {
           saveData.custom[car.id].spoiler = sp.id;
           persistSave();
@@ -6153,75 +6606,85 @@
           grid.appendChild(card);
         });
       } else if (activeShopTab === 'cars') {
-        const dealershipCars = [...CARS].sort((a, b) => {
+        const sortGroup = (list) => [...list].sort((a, b) => {
           const oa = isCarUnlocked(a) ? 1 : 0;
           const ob = isCarUnlocked(b) ? 1 : 0;
           return oa - ob || a.cost - b.cost;
         });
-        dealershipCars.forEach(car => {
-          const unlocked = isCarUnlocked(car);
-          const equipped = saveData.selectedCar === car.id;
-          const canAfford = car.unlockType === 'coins' && saveData.coins >= car.cost;
+        [
+          { label: 'Dirt Bikes (Free)', list: sortGroup(CARS.filter(c => c.bodyType === 'dirtbike')) },
+          { label: 'Cars', list: sortGroup(CARS.filter(c => c.bodyType !== 'dirtbike')) }
+        ].forEach(group => {
+          if (!group.list.length) return;
+          const hdr = document.createElement('div');
+          hdr.className = 'vehicle-group-label';
+          hdr.textContent = group.label;
+          grid.appendChild(hdr);
+          group.list.forEach(car => {
+            const unlocked = isCarUnlocked(car);
+            const equipped = saveData.selectedCar === car.id;
+            const canAfford = car.unlockType === 'coins' && saveData.coins >= car.cost;
 
-          const card = document.createElement('div');
-          card.className = `shop-card${unlocked ? ' owned' : ''}`;
-          card.innerHTML = `
-            <div class="shop-card-head">
-              <div>
-                <div class="shop-card-title">${car.name}</div>
-                <div class="shop-card-sub">${car.subtitle}</div>
+            const card = document.createElement('div');
+            card.className = `shop-card${unlocked ? ' owned' : ''}`;
+            card.innerHTML = `
+              <div class="shop-card-head">
+                <div>
+                  <div class="shop-card-title">${car.name}</div>
+                  <div class="shop-card-sub">${car.subtitle}</div>
+                </div>
+                ${renderPIBadge(car)}
               </div>
-              ${renderPIBadge(car)}
-            </div>
-            <div class="stat-rows">
-              <div class="stat-row">
-                <div class="stat-row-top"><span>Top Speed</span><span class="tabular">${car.stats.speed}</span></div>
-                <div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, car.stats.speed)}%;"></div></div>
+              <div class="stat-rows">
+                <div class="stat-row">
+                  <div class="stat-row-top"><span>Top Speed</span><span class="tabular">${car.stats.speed}</span></div>
+                  <div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, car.stats.speed)}%;"></div></div>
+                </div>
+                <div class="stat-row">
+                  <div class="stat-row-top"><span>Handling</span><span class="tabular">${car.stats.handling}</span></div>
+                  <div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, car.stats.handling)}%;"></div></div>
+                </div>
               </div>
-              <div class="stat-row">
-                <div class="stat-row-top"><span>Handling</span><span class="tabular">${car.stats.handling}</span></div>
-                <div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, car.stats.handling)}%;"></div></div>
-              </div>
-            </div>
-          `;
-          const foot = document.createElement('div');
-          foot.className = 'shop-card-foot';
-          const priceSpan = document.createElement('span');
-          priceSpan.className = 'shop-price';
-          priceSpan.textContent = unlocked ? (equipped ? 'EQUIPPED' : 'OWNED') : car.unlockType === 'wins' ? `${car.winsReq} Wins` : `${car.cost.toLocaleString()} Cr`;
-          const btn = document.createElement('button');
-          btn.className = `shop-buy-btn${(!unlocked && canAfford) || (unlocked && !equipped) ? ' btn-primary' : ''}`;
+            `;
+            const foot = document.createElement('div');
+            foot.className = 'shop-card-foot';
+            const priceSpan = document.createElement('span');
+            priceSpan.className = 'shop-price';
+            priceSpan.textContent = unlocked ? (equipped ? 'EQUIPPED' : (car.unlockType === 'free' ? 'FREE' : 'OWNED')) : car.unlockType === 'wins' ? `${car.winsReq} Wins` : `${car.cost.toLocaleString()} Cr`;
+            const btn = document.createElement('button');
+            btn.className = `shop-buy-btn${(!unlocked && canAfford) || (unlocked && !equipped) ? ' btn-primary' : ''}`;
 
-          if (unlocked) {
-            btn.disabled = equipped;
-            btn.textContent = equipped ? 'Equipped' : 'Equip Car';
-            btn.onclick = () => {
-              saveData.selectedCar = car.id;
-              persistSave();
-              audio.playBeep(660, 0.12);
-              setShopFeedback(`Equipped ${car.name}!`);
-              renderShop();
-            };
-          } else if (car.unlockType === 'wins') {
-            btn.disabled = true;
-            btn.textContent = `${saveData.wins}/${car.winsReq} Wins`;
-          } else {
-            btn.disabled = !canAfford;
-            btn.textContent = canAfford ? 'Buy & Equip' : 'Need Coins';
-            btn.onclick = () => {
-              if (saveData.coins < car.cost) return;
-              saveData.coins -= car.cost;
-              if (!saveData.unlockedCars.includes(car.id)) saveData.unlockedCars.push(car.id);
-              saveData.selectedCar = car.id;
-              persistSave();
-              audio.playPitRepair();
-              setShopFeedback(`Purchased and equipped ${car.name}!`);
-              renderShop();
-            };
-          }
-          foot.append(priceSpan, btn);
-          card.appendChild(foot);
-          grid.appendChild(card);
+            if (unlocked) {
+              btn.disabled = equipped;
+              btn.textContent = equipped ? 'Equipped' : (car.bodyType === 'dirtbike' ? 'Equip Bike' : 'Equip Car');
+              btn.onclick = () => {
+                saveData.selectedCar = car.id;
+                persistSave();
+                audio.playBeep(660, 0.12);
+                setShopFeedback(`Equipped ${car.name}!`);
+                renderShop();
+              };
+            } else if (car.unlockType === 'wins') {
+              btn.disabled = true;
+              btn.textContent = `${saveData.wins}/${car.winsReq} Wins`;
+            } else {
+              btn.disabled = !canAfford;
+              btn.textContent = canAfford ? 'Buy & Equip' : 'Need Coins';
+              btn.onclick = () => {
+                if (saveData.coins < car.cost) return;
+                saveData.coins -= car.cost;
+                if (!saveData.unlockedCars.includes(car.id)) saveData.unlockedCars.push(car.id);
+                saveData.selectedCar = car.id;
+                persistSave();
+                audio.playPitRepair();
+                setShopFeedback(`Purchased and equipped ${car.name}!`);
+                renderShop();
+              };
+            }
+            foot.append(priceSpan, btn);
+            card.appendChild(foot);
+            grid.appendChild(card);
+          });
         });
       } else {
         if (!Array.isArray(saveData.unlockedItems)) saveData.unlockedItems = [];
@@ -6247,7 +6710,7 @@
           foot.className = 'shop-card-foot';
           const priceSpan = document.createElement('span');
           priceSpan.className = 'shop-price';
-          priceSpan.textContent = owned ? (applied ? 'ON CAR' : 'OWNED') : `${fin.cost.toLocaleString()} Cr`;
+          priceSpan.textContent = owned ? (applied ? 'EQUIPPED' : 'OWNED') : `${fin.cost.toLocaleString()} Cr`;
           const btn = document.createElement('button');
           btn.className = `shop-buy-btn${(!owned && canAfford) || (owned && !applied) ? ' btn-primary' : ''}`;
           if (owned) {
@@ -6477,8 +6940,9 @@
 
     function updateTouchVisibility() {
       const mode = saveData.settings.touch;
-      const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-      const show = mode === 'on' || (mode === 'auto' && isTouchDevice);
+      const isTouch = isTouchCapableDevice();
+      const hideForPad = padInput.connected && lastInputMode === 'gamepad';
+      const show = mode === 'on' || (mode === 'auto' && isTouch && !hideForPad);
       document.getElementById('touch-controls').classList.toggle('active', show);
       document.getElementById('hud').classList.toggle('touch-visible', show);
     }
@@ -7374,6 +7838,9 @@
     // Keyboard Input
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (lastInputMode !== 'keyboard') {
+        lastInputMode = 'keyboard';
+      }
       const code = e.code;
       if (code === 'KeyW' || code === 'ArrowUp') keys.gas = true;
       if (code === 'KeyS' || code === 'ArrowDown') keys.brake = true;
@@ -7404,7 +7871,10 @@
       if (!game.player || !activeTrackData) return;
       const p = game.player;
       const samp = activeTrackData.samples[p.trackIdx];
+      const surf = sampleTrackSurface(activeTrackData, samp.pos.x, samp.pos.z, p.trackIdx);
       p.x = samp.pos.x; p.z = samp.pos.z;
+      p.y = surf.surfaceY; p.groundY = surf.surfaceY; p.vy = 0;
+      p.airborne = false; p.airTime = 0;
       p.vx = 0; p.vz = 0;
       p.speed = 0;
       p.drifting = false;
@@ -7413,6 +7883,7 @@
       p.boostPadCooldown = 0;
       p.heading = Math.atan2(samp.tangent.x, samp.tangent.z);
       realRenderer.smoothCamYaw = p.heading;
+      realRenderer.smoothCamY = p.y;
     }
 
     window.addEventListener('keyup', (e) => {
@@ -7425,34 +7896,63 @@
       if (code === 'ShiftLeft' || code === 'ShiftRight') keys.nitro = false;
     });
 
-    // Touch controls binding
+    function releaseAllRaceInputs() {
+      Object.keys(keys).forEach(k => { keys[k] = false; });
+      clearTouchInputs();
+      game.dragging = false;
+      orbitPointers.clear();
+      lastPinchDist = null;
+    }
+
+    window.addEventListener('blur', releaseAllRaceInputs);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) releaseAllRaceInputs();
+    });
+
+    // Multi-touch controls binding with pointer capture so thumb slides never drop gas or steering
+    document.getElementById('touch-controls')?.addEventListener('contextmenu', (e) => e.preventDefault());
     document.querySelectorAll('.touch-btn').forEach(btn => {
       const k = btn.dataset.key;
       const setOn = (e) => {
         e.preventDefault();
+        lastInputMode = 'touch';
         audio.init();
-        keys[k] = true;
-        btn.classList.add('pressed');
+        try { btn.setPointerCapture(e.pointerId); } catch {}
+        activeTouchPointers.set(e.pointerId, { el: btn, key: k });
+        syncTouchKeys();
       };
       const setOff = (e) => {
         e.preventDefault();
-        keys[k] = false;
-        btn.classList.remove('pressed');
+        if (activeTouchPointers.has(e.pointerId)) {
+          activeTouchPointers.delete(e.pointerId);
+          syncTouchKeys();
+        }
       };
       btn.addEventListener('pointerdown', setOn);
       btn.addEventListener('pointerup', setOff);
       btn.addEventListener('pointercancel', setOff);
-      btn.addEventListener('pointerleave', setOff);
+      btn.addEventListener('lostpointercapture', setOff);
     });
 
     // =========================================================================
-    // XBOX / STANDARD GAMEPAD ENGINE
+    // CONSOLE / XBOX / PLAYSTATION / SWITCH GAMEPAD ENGINE
     // =========================================================================
     const gpState = {
       prevButtons: [],
       navTimer: 0,
       focusedEl: null
     };
+
+    function detectPadBrand(name = '') {
+      const n = String(name || '').toLowerCase();
+      if (n.includes('dualshock') || n.includes('dualsense') || n.includes('playstation') || n.includes('sony') || n.includes('054c')) {
+        return 'playstation';
+      }
+      if (n.includes('nintendo') || n.includes('switch') || n.includes('joy-con') || n.includes('057e')) {
+        return 'nintendo';
+      }
+      return 'xbox';
+    }
 
     function clearGamepadFocus() {
       if (gpState.focusedEl) {
@@ -7461,26 +7961,50 @@
       }
     }
 
+    function focusDefaultGamepadControl() {
+      if (!padInput.connected || game.screen === 'race') return;
+      const items = getScreenFocusables();
+      if (!items.length) return;
+      const preferred =
+        items.find(el => el.classList.contains('btn-primary')) ||
+        items.find(el => !el.classList.contains('btn-back')) ||
+        items[0];
+      if (preferred) setGamepadFocus(preferred);
+    }
+
     function updateControllerUI() {
       const statusEl = document.getElementById('set-controller-status');
       const hudHintEl = document.getElementById('hud-hint-bar');
       const menuFooterEl = document.getElementById('menu-footer-controls');
       const menuSecondaryEl = document.getElementById('menu-footer-secondary');
+      const garageHintEl = document.querySelector('.garage-center-hint');
 
       if (padInput.connected) {
-        const cleanName = (padInput.name || 'Xbox Controller').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+        const brand = detectPadBrand(padInput.name);
+        const cleanName = (padInput.name || (brand === 'playstation' ? 'DualSense / PlayStation' : brand === 'nintendo' ? 'Switch Pro Controller' : 'Xbox Controller')).replace(/\s*\(.*?\)\s*/g, ' ').trim();
         if (statusEl) {
           statusEl.textContent = `Connected: ${cleanName}`;
           statusEl.style.color = 'var(--emerald)';
         }
         if (hudHintEl) {
-          hudHintEl.textContent = 'Xbox: RT/LT Gas & Brake · LS Steer · B Drift · RB Nitro · Y Cam · View Photo · Menu Pause · RS Reset';
+          hudHintEl.textContent = brand === 'playstation'
+            ? 'Controller: R2/L2 Gas & Brake · L-Stick Steer · ◯ Drift · R1 Nitro · △ Cam · Create Photo · Options Pause · L3/R3 Reset'
+            : brand === 'nintendo'
+              ? 'Controller: ZR/ZL Gas & Brake · L-Stick Steer · A/Y Drift · R/L Nitro · X Cam · - Photo · + Pause · L3/R3 Reset'
+              : 'Controller: RT/LT Gas & Brake · LS Steer · B Drift · RB Nitro · Y Cam · View Photo · Menu Pause · RS Reset';
         }
         if (menuFooterEl) {
-          menuFooterEl.textContent = `Controller Ready (${cleanName}) · D-Pad/Stick Navigate · A Select · B Back · RT/LT Drive`;
+          menuFooterEl.textContent = brand === 'playstation'
+            ? `Controller Ready (${cleanName}) · D-Pad/Stick Navigate · ✕ Select · ◯ Back · R2/L2 Drive`
+            : `Controller Ready (${cleanName}) · D-Pad/Stick Navigate · A Select · B Back · RT/LT Drive`;
         }
         if (menuSecondaryEl) {
-          menuSecondaryEl.textContent = 'Start Pause · Y Cam · View Photo · RS Reset';
+          menuSecondaryEl.textContent = brand === 'playstation'
+            ? 'Options Pause · △ Cam · Create Photo · L3/R3 Reset'
+            : 'Start Pause · Y Cam · View Photo · L3/R3 Reset';
+        }
+        if (garageHintEl) {
+          garageHintEl.textContent = 'Right Stick orbit · LT/RT zoom · LB/RB switch vehicle';
         }
       } else {
         if (statusEl) {
@@ -7491,12 +8015,18 @@
           hudHintEl.textContent = 'W/S Gas & Brake · A/D Steer · Space Drift · Shift Nitro · C Cam · P Photo · R Reset';
         }
         if (menuFooterEl) {
-          menuFooterEl.textContent = 'Drive: WASD / Arrows · Drift: Space · Nitro: Shift · Cam: C · Photo: P · Xbox Controller Supported';
+          menuFooterEl.textContent = 'Drive: WASD / Arrows · Drift: Space · Nitro: Shift · Cam: C · Photo: P · Controller Supported';
         }
         if (menuSecondaryEl) {
           menuSecondaryEl.textContent = 'Reset Car: R · Pause: Esc';
         }
+        if (garageHintEl) {
+          garageHintEl.textContent = isTouchCapableDevice()
+            ? 'Drag anywhere in center to orbit · Pinch to zoom'
+            : 'Drag anywhere in center to pan · Scroll to zoom';
+        }
       }
+      updateTouchVisibility();
     }
 
     function getScreenFocusables() {
@@ -7586,6 +8116,15 @@
       if (id) document.getElementById(id)?.click();
     }
 
+    function cycleTabRowByShoulder(containerSelector, delta) {
+      const btns = Array.from(document.querySelectorAll(`${containerSelector} button`)).filter(b => !b.disabled);
+      if (btns.length < 2) return;
+      const activeIdx = Math.max(0, btns.findIndex(b => b.classList.contains('active')));
+      const nextBtn = btns[(activeIdx + delta + btns.length) % btns.length];
+      nextBtn?.click();
+      if (nextBtn) setGamepadFocus(nextBtn);
+    }
+
     function applyStickDeadzone(val, deadzone = 0.13) {
       if (Math.abs(val) <= deadzone) return 0;
       const scaled = (Math.abs(val) - deadzone) / (1 - deadzone);
@@ -7631,9 +8170,11 @@
       const wasConnected = padInput.connected;
       padInput.connected = true;
       padInput.index = gp.index;
-      padInput.name = gp.id || 'Xbox Controller';
+      padInput.name = gp.id || 'Controller';
       if (!wasConnected) {
+        lastInputMode = 'gamepad';
         updateControllerUI();
+        if (game.screen !== 'race') requestAnimationFrame(() => focusDefaultGamepadControl());
       }
 
       const btns = gp.buttons || [];
@@ -7641,9 +8182,13 @@
       const pressed = (idx) => Boolean(btns[idx]?.pressed || (btns[idx]?.value ?? 0) > 0.55);
       const justPressed = (idx) => pressed(idx) && !gpState.prevButtons[idx];
 
-      // Unlock Web Audio smoothly on any Xbox button press or trigger pull
+      // Unlock Web Audio and switch mode cleanly on any controller button/trigger activity
       if (btns.some((_, i) => justPressed(i))) {
         audio.init();
+        if (lastInputMode !== 'gamepad') {
+          lastInputMode = 'gamepad';
+          updateTouchVisibility();
+        }
       }
 
       // Orbit / Zoom camera with Right Stick + Triggers in Garage or Photo Mode
@@ -7679,7 +8224,8 @@
           audio.updateDrive(false, 0, 0, 0, false);
           showScreen('pause');
         }
-        if (justPressed(10) || justPressed(11) || justPressed(12)) {
+        // Only stick clicks (L3 / R3) reset the car — never D-Pad Up (12)
+        if (justPressed(10) || justPressed(11)) {
           resetPlayerCarToTrack();
         }
       } else {
@@ -7690,13 +8236,14 @@
         padInput.drift = false;
         padInput.nitro = false;
 
-        // Global shortcuts on modal/menu screens
         if (game.screen === 'pause' && justPressed(9)) {
           showScreen('race');
         } else if (game.screen === 'photo' && (justPressed(8) || justPressed(9) || justPressed(1))) {
           showScreen('race');
+        } else if (game.screen === 'photo' && justPressed(2)) {
+          document.getElementById('btn-photo-snap')?.click();
         } else {
-          // D-pad / Left Stick menu navigation
+          // D-pad / Left Stick menu navigation across all UI screens & photo dock
           let navX = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
           let navY = (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0);
           if (navX === 0 && navY === 0) {
@@ -7732,6 +8279,12 @@
             triggerGamepadBack();
           } else if (game.screen === 'setup' && justPressed(9)) {
             document.getElementById('btn-start-race')?.click();
+          } else if (game.screen === 'setup' && (justPressed(4) || justPressed(5))) {
+            cycleTabRowByShoulder('#setup-modes', justPressed(5) ? 1 : -1);
+          } else if (game.screen === 'shop' && (justPressed(4) || justPressed(5))) {
+            cycleTabRowByShoulder('#shop-tabs', justPressed(5) ? 1 : -1);
+          } else if (game.screen === 'leaderboard' && (justPressed(4) || justPressed(5))) {
+            cycleTabRowByShoulder('#lb-scope-tabs', justPressed(5) ? 1 : -1);
           } else if (game.screen === 'garage' && (justPressed(4) || justPressed(5))) {
             const idx = CARS.findIndex(c => c.id === game.garageCarId);
             const delta = justPressed(5) ? 1 : -1;
@@ -7739,6 +8292,11 @@
             game.garageCarId = nextCar.id;
             spawnShowcaseCar(nextCar.id);
             renderGarage();
+            const activeItem = document.querySelector('#garage-car-list .garage-car-item.active');
+            if (activeItem) {
+              activeItem.scrollIntoView({ block: 'nearest', inline: 'center' });
+              setGamepadFocus(activeItem);
+            }
           }
         }
       }
@@ -7757,17 +8315,52 @@
       updateControllerUI();
     });
 
-    // Pointer pan & zoom in Garage & Photo Mode
+    // Pointer pan, pinch-to-zoom & wheel zoom in Garage & Photo Mode
+    const orbitPointers = new Map();
+    let lastPinchDist = null;
+
+    function getPinchDistance() {
+      const pts = Array.from(orbitPointers.values());
+      if (pts.length < 2) return null;
+      return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    }
+
     window.addEventListener('pointerdown', (e) => {
       clearGamepadFocus();
+      if (e.pointerType === 'touch' && lastInputMode !== 'touch') {
+        lastInputMode = 'touch';
+        updateTouchVisibility();
+      } else if (e.pointerType === 'mouse' && lastInputMode === 'gamepad') {
+        lastInputMode = 'keyboard';
+        updateTouchVisibility();
+      }
       if (game.screen === 'garage' || game.screen === 'photo') {
         if (e.target.closest('button, input, .garage-left, .garage-right, .photo-dock')) return;
-        game.dragging = true;
-        game.lastPtrX = e.clientX;
-        game.lastPtrY = e.clientY;
+        orbitPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (orbitPointers.size === 1) {
+          game.dragging = true;
+          game.lastPtrX = e.clientX;
+          game.lastPtrY = e.clientY;
+          lastPinchDist = null;
+        } else if (orbitPointers.size === 2) {
+          game.dragging = false;
+          lastPinchDist = getPinchDistance();
+        }
       }
     });
     window.addEventListener('pointermove', (e) => {
+      if (orbitPointers.has(e.pointerId)) {
+        orbitPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (orbitPointers.size === 2) {
+        const dist = getPinchDistance();
+        if (dist !== null && lastPinchDist !== null) {
+          const delta = dist - lastPinchDist;
+          game.orbitDist = clamp(game.orbitDist - delta * 0.024, 4.2, 14);
+        }
+        lastPinchDist = dist;
+        return;
+      }
       if (!game.dragging) return;
       const dx = e.clientX - game.lastPtrX;
       const dy = e.clientY - game.lastPtrY;
@@ -7776,7 +8369,24 @@
       game.orbitYaw -= dx * 0.008;
       game.orbitPitch = clamp(game.orbitPitch + dy * 0.006, 0.06, 1.1);
     });
-    window.addEventListener('pointerup', () => { game.dragging = false; });
+    const endOrbitPointer = (e) => {
+      if (orbitPointers.has(e.pointerId)) {
+        orbitPointers.delete(e.pointerId);
+      }
+      if (orbitPointers.size < 2) {
+        lastPinchDist = null;
+      }
+      if (orbitPointers.size === 1) {
+        const rem = Array.from(orbitPointers.values())[0];
+        game.dragging = true;
+        game.lastPtrX = rem.x;
+        game.lastPtrY = rem.y;
+      } else if (orbitPointers.size === 0) {
+        game.dragging = false;
+      }
+    };
+    window.addEventListener('pointerup', endOrbitPointer);
+    window.addEventListener('pointercancel', endOrbitPointer);
     window.addEventListener('wheel', (e) => {
       if (game.screen === 'garage' || game.screen === 'photo') {
         game.orbitDist = clamp(game.orbitDist + e.deltaY * 0.005, 4.2, 14);
@@ -7867,7 +8477,8 @@
                 game.currentLapSamples.push([
                   Number(game.player.x.toFixed(2)),
                   Number(game.player.z.toFixed(2)),
-                  Number(game.player.heading.toFixed(3))
+                  Number(game.player.heading.toFixed(3)),
+                  Number((game.player.y || 0).toFixed(2))
                 ]);
               }
             }
@@ -7878,6 +8489,7 @@
               game.ghostCar.x = gs[0];
               game.ghostCar.z = gs[1];
               game.ghostCar.h = gs[2];
+              game.ghostCar.y = gs.length >= 4 ? gs[3] : sampleTrackSurface(activeTrackData, gs[0], gs[1], -1).surfaceY;
             }
           }
         }
@@ -8034,6 +8646,7 @@
     });
 
     // Boot directly into Main Menu with real-life studio showcase
+    updateControllerUI();
     showScreen('menu');
     requestAnimationFrame(tick);
   </script>

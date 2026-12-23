@@ -1,4 +1,4 @@
-import { RealWorld3DEngine } from './world3d';
+import { RealWorld3DEngine, DirtBike3DRenderer, type BikeRenderState } from './world3d';
 
 export interface Vec2 {
   x: number;
@@ -12,12 +12,15 @@ export interface TrackSample {
   curvature: number;
   signedCurvature: number;
   s: number;
+  y: number;
+  slope: number;
 }
 
 export interface TrackProp {
   kind: 'building' | 'tree' | 'mesa' | 'stand' | 'lamp' | 'traffic' | 'cone' | 'tires' | 'barrel' | 'rockpile';
   x: number;
   z: number;
+  y?: number;
   s: number;
   lateral: number;
   w: number;
@@ -26,10 +29,33 @@ export interface TrackProp {
   accent?: string;
 }
 
+export type TrackRampKind = 'kicker' | 'tabletop' | 'bridge' | 'whoops';
+
+export interface TrackRamp {
+  id: number;
+  kind: TrackRampKind;
+  s: number;
+  idx: number;
+  lateral: number;
+  halfWidth: number;
+  length: number;
+  height: number;
+  bumps: number;
+  x: number;
+  z: number;
+  baseY: number;
+  tx: number;
+  tz: number;
+  rx: number;
+  rz: number;
+}
+
 export interface BoostPad {
   id: number;
   x: number;
   z: number;
+  y: number;
+  slope: number;
   s: number;
   idx: number;
   lateral: number;
@@ -46,6 +72,7 @@ export interface CoinPickup {
   id: number;
   x: number;
   z: number;
+  baseY: number;
   s: number;
   lateral: number;
   value: number;
@@ -66,6 +93,7 @@ export interface TrackWorldData {
   weather: string;
   props: TrackProp[];
   hazards: TrackProp[];
+  ramps: TrackRamp[];
   boostPads: BoostPad[];
   coinPickups: CoinPickup[];
   sampleProps: TrackProp[][];
@@ -90,6 +118,178 @@ function dampAngle(a: number, b: number, lambda: number, dt: number): number {
   return a + diff * (1 - Math.exp(-lambda * dt));
 }
 
+function hashSeedString(str: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h || 1337;
+}
+
+export function evaluateRampHeightAt(
+  ramp: Pick<TrackRamp, 'kind' | 'length' | 'height' | 'bumps'>,
+  along: number
+): { h: number; slope: number } {
+  const L = ramp.length;
+  const halfL = L * 0.5;
+  if (along < -halfL || along > halfL) return { h: 0, slope: 0 };
+  const u = (along + halfL) / L; // 0 (entry) -> 1 (exit)
+  const H = ramp.height;
+
+  if (ramp.kind === 'kicker') {
+    // Concave kicker rising to launch lip at u = 0.90, then sharp dropoff
+    if (u <= 0.90) {
+      const t = u / 0.90;
+      const curve = t * t * (1.28 - 0.28 * t);
+      const dCurve = t * (2.56 - 0.84 * t);
+      return {
+        h: H * curve,
+        slope: (H * dCurve) / (0.90 * L)
+      };
+    }
+    const fall = 1 - (u - 0.90) / 0.10;
+    return {
+      h: Math.max(0, H * fall),
+      slope: -H / (0.10 * L)
+    };
+  }
+
+  if (ramp.kind === 'tabletop') {
+    if (u < 0.28) {
+      const t = u / 0.28;
+      const smooth = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      const dSmooth = 0.5 * Math.PI * Math.sin(Math.PI * t);
+      return {
+        h: H * smooth,
+        slope: (H * dSmooth) / (0.28 * L)
+      };
+    }
+    if (u <= 0.72) {
+      return { h: H, slope: 0 };
+    }
+    const t = (u - 0.72) / 0.28;
+    const smooth = 0.5 + 0.5 * Math.cos(Math.PI * t);
+    const dSmooth = -0.5 * Math.PI * Math.sin(Math.PI * t);
+    return {
+      h: H * smooth,
+      slope: (H * dSmooth) / (0.28 * L)
+    };
+  }
+
+  if (ramp.kind === 'bridge') {
+    const val = 0.5 * (1 - Math.cos(2 * Math.PI * u));
+    const dVal = Math.PI * Math.sin(2 * Math.PI * u);
+    return {
+      h: H * val,
+      slope: (H * dVal) / L
+    };
+  }
+
+  // 'whoops' — rhythmic speed rollers
+  const bumps = Math.max(2, ramp.bumps || 3);
+  const env = Math.sin(Math.PI * u);
+  const dEnv = Math.PI * Math.cos(Math.PI * u);
+  const wave = 0.5 * (1 - Math.cos(2 * Math.PI * bumps * u));
+  const dWave = Math.PI * bumps * Math.sin(2 * Math.PI * bumps * u);
+  return {
+    h: H * env * wave,
+    slope: (H * (dEnv * wave + env * dWave)) / L
+  };
+}
+
+export function sampleTrackSurface(
+  track: TrackWorldData,
+  x: number,
+  z: number,
+  hintIdx = -1
+): { roadY: number; surfaceY: number; roadSlope: number; surfaceSlope: number; lateral: number; idx: number; s: number; onRamp: TrackRamp | null } {
+  const samps = track.samples;
+  const N = track.sampleCount;
+  let bestIdx = 0;
+  let bestDistSq = Infinity;
+
+  if (hintIdx >= 0) {
+    for (let off = -28; off <= 28; off++) {
+      const idx = (hintIdx + off + N) % N;
+      const dx = x - samps[idx].pos.x;
+      const dz = z - samps[idx].pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestDistSq) {
+        bestDistSq = d2;
+        bestIdx = idx;
+      }
+    }
+  }
+  if (bestDistSq > 1600 || hintIdx < 0) {
+    bestDistSq = Infinity;
+    for (let i = 0; i < N; i++) {
+      const dx = x - samps[i].pos.x;
+      const dz = z - samps[i].pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestDistSq) {
+        bestDistSq = d2;
+        bestIdx = i;
+      }
+    }
+  }
+
+  const sCurr = samps[bestIdx];
+  const sPrev = samps[(bestIdx - 1 + N) % N];
+  const sNext = samps[(bestIdx + 1) % N];
+  const segLen = Math.max(0.5, track.totalLength / N);
+  const dx = x - sCurr.pos.x;
+  const dz = z - sCurr.pos.z;
+  const alongSeg = dx * sCurr.tangent.x + dz * sCurr.tangent.z;
+  const lateral = dx * sCurr.right.x + dz * sCurr.right.z;
+
+  const tFrac = clamp(alongSeg / segLen, -1, 1);
+  const roadY = tFrac >= 0
+    ? lerp(sCurr.y, sNext.y, tFrac)
+    : lerp(sCurr.y, sPrev.y, -tFrac);
+  const roadSlope = tFrac >= 0
+    ? lerp(sCurr.slope, sNext.slope, tFrac)
+    : lerp(sCurr.slope, sPrev.slope, -tFrac);
+
+  let surfaceY = roadY;
+  let surfaceSlope = roadSlope;
+  let onRamp: TrackRamp | null = null;
+
+  if (track.ramps && track.ramps.length > 0) {
+    for (let i = 0; i < track.ramps.length; i++) {
+      const ramp = track.ramps[i];
+      const rx = x - ramp.x;
+      const rz = z - ramp.z;
+      const along = rx * ramp.tx + rz * ramp.tz;
+      if (Math.abs(along) > ramp.length * 0.52) continue;
+      const across = rx * ramp.rx + rz * ramp.rz;
+      if (Math.abs(across) > ramp.halfWidth + 0.45) continue;
+
+      const ev = evaluateRampHeightAt(ramp, along);
+      const edgeTaper = Math.abs(across) > ramp.halfWidth
+        ? clamp(1 - (Math.abs(across) - ramp.halfWidth) / 0.45, 0, 1)
+        : 1;
+      const candY = roadY + ev.h * edgeTaper;
+      if (candY > surfaceY) {
+        surfaceY = candY;
+        surfaceSlope = roadSlope + ev.slope * edgeTaper;
+        onRamp = ramp;
+      }
+    }
+  }
+
+  return {
+    roadY,
+    surfaceY,
+    roadSlope,
+    surfaceSlope,
+    lateral,
+    idx: bestIdx,
+    s: bestIdx / N,
+    onRamp
+  };
+}
+
 function catmullRom(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: number): Vec2 {
   const t2 = t * t;
   const t3 = t2 * t;
@@ -99,7 +299,11 @@ function catmullRom(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: number): Vec2 {
   };
 }
 
-export function buildSplineTrack(points: number[][], sampleCount = 600): { samples: TrackSample[]; totalLength: number } {
+export function buildSplineTrack(
+  points: number[][],
+  sampleCount = 600,
+  elevOpts?: { amplitude: number; seed: number }
+): { samples: TrackSample[]; totalLength: number } {
   const pts: Vec2[] = points.map((p) => ({ x: p[0], z: p[1] }));
   const n = pts.length;
   const denseCount = n * 40;
@@ -139,6 +343,29 @@ export function buildSplineTrack(points: number[][], sampleCount = 600): { sampl
     });
   }
 
+  // Smooth C1 periodic elevation profile (y = 0, slope = 0 cleanly at start/finish grid!)
+  const elevAmp = elevOpts?.amplitude ?? 12;
+  const erng = seededRand(elevOpts?.seed ?? 4242);
+  const p1 = erng() * Math.PI * 2;
+  const p2 = erng() * Math.PI * 2;
+  const p3 = erng() * Math.PI * 2;
+  const p4 = erng() * Math.PI * 2;
+  const rawY: number[] = [];
+  for (let i = 0; i < sampleCount; i++) {
+    const s = i / sampleCount;
+    // Grid-flattening window guarantees level start/finish & pit exit while carving hills everywhere else
+    const win = Math.pow(Math.sin(Math.PI * s), 1.7);
+    const wave =
+      0.52 +
+      0.24 * Math.sin(2 * Math.PI * s + p1) +
+      0.22 * Math.cos(4 * Math.PI * s + p2) +
+      0.16 * Math.sin(6 * Math.PI * s + p3) +
+      0.11 * Math.cos(8 * Math.PI * s + p4);
+    const hVal = Math.max(0, win * elevAmp * Math.max(0.08, wave));
+    rawY.push(hVal);
+  }
+
+  const ds = Math.max(0.5, totalLength / sampleCount);
   const samples: TrackSample[] = [];
   for (let i = 0; i < sampleCount; i++) {
     const pPrev = spaced[(i - 1 + sampleCount) % sampleCount];
@@ -158,13 +385,19 @@ export function buildSplineTrack(points: number[][], sampleCount = 600): { sampl
     const d2Len = Math.hypot(d2x, d2z) || 1;
     const crossY = (d1x / d1Len) * (d2z / d2Len) - (d1z / d1Len) * (d2x / d2Len);
 
+    const yPrev = rawY[(i - 1 + sampleCount) % sampleCount];
+    const yNext = rawY[(i + 1) % sampleCount];
+    const slope = (yNext - yPrev) / (2 * ds);
+
     samples.push({
       pos: { x: pCurr.x, z: pCurr.z },
       tangent: tan,
       right,
       curvature: Math.abs(crossY) * 18,
       signedCurvature: crossY * 18,
-      s: i / sampleCount
+      s: i / sampleCount,
+      y: rawY[i],
+      slope
     });
   }
   return { samples, totalLength };
@@ -180,15 +413,22 @@ function seededRand(seed: number): () => number {
 
 export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldData {
   const SAMPLE_COUNT = 600;
-  const { samples, totalLength } = buildSplineTrack(trackDef.points, SAMPLE_COUNT);
+  const elevAmp =
+    trackDef.theme === 'mountain' ? 20
+      : trackDef.theme === 'desert' ? 14
+        : trackDef.theme === 'coastal' ? 12
+          : 9.5;
+  const elevSeed = hashSeedString(String(trackDef.id || 'city'));
+  const { samples, totalLength } = buildSplineTrack(trackDef.points, SAMPLE_COUNT, {
+    amplitude: elevAmp,
+    seed: elevSeed
+  });
   const halfW = trackDef.roadWidth * 0.5;
   const shoulder = 3.2;
   const isRain = weather === 'rain';
   const props: TrackProp[] = [];
   const sampleProps: TrackProp[][] = Array.from({ length: SAMPLE_COUNT }, () => []);
-  const rng = seededRand(
-    trackDef.id === 'city' ? 101 : trackDef.id === 'desert' ? 202 : trackDef.id === 'mountain' ? 303 : 404
-  );
+  const rng = seededRand(elevSeed);
 
   const findNearest = (x: number, z: number) => {
     let best = 0;
@@ -214,7 +454,7 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
     }
   };
 
-  // Streetlamps
+  // Streetlamps seated cleanly at track elevation
   const lampStep = 24;
   for (let i = 0; i < SAMPLE_COUNT; i += lampStep) {
     const samp = samples[i];
@@ -224,6 +464,7 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
       kind: 'lamp',
       x: samp.pos.x + samp.right.x * lat,
       z: samp.pos.z + samp.right.z * lat,
+      y: samp.y,
       s: i / SAMPLE_COUNT,
       lateral: lat,
       w: 0.7,
@@ -241,6 +482,7 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
         kind: 'traffic',
         x: samp.pos.x + samp.right.x * lat,
         z: samp.pos.z + samp.right.z * lat,
+        y: samp.y,
         s: idx / SAMPLE_COUNT,
         lateral: lat,
         w: 1.2,
@@ -369,35 +611,129 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
       if (dx * dx + dz * dz < 144) { clash = true; break; }
     }
     if (clash) continue;
-    if (kind === 'cone') {
-      // Cluster of three cones spaced along the racing line
-      for (let cIdx = -1; cIdx <= 1; cIdx++) {
+      if (kind === 'cone') {
+        // Cluster of three cones spaced along the racing line
+        for (let cIdx = -1; cIdx <= 1; cIdx++) {
+          const hzIdx = (idx + cIdx + SAMPLE_COUNT) % SAMPLE_COUNT;
+          hazards.push({
+            kind: 'cone',
+            x: baseX + samp.tangent.x * cIdx * 1.6,
+            z: baseZ + samp.tangent.z * cIdx * 1.6,
+            y: samples[hzIdx].y,
+            s: idx / SAMPLE_COUNT,
+            lateral: lat,
+            w: spec.w,
+            h: spec.h,
+            color: '#f97316'
+          });
+        }
+      } else {
         hazards.push({
-          kind: 'cone',
-          x: baseX + samp.tangent.x * cIdx * 1.6,
-          z: baseZ + samp.tangent.z * cIdx * 1.6,
+          kind,
+          x: baseX,
+          z: baseZ,
+          y: samp.y,
           s: idx / SAMPLE_COUNT,
           lateral: lat,
           w: spec.w,
           h: spec.h,
-          color: '#f97316'
+          color: kind === 'tires' ? '#1c1917' : kind === 'barrel' ? '#ea580c' : '#6b7280'
         });
       }
-    } else {
-      hazards.push({
-        kind,
-        x: baseX,
-        z: baseZ,
-        s: idx / SAMPLE_COUNT,
-        lateral: lat,
-        w: spec.w,
-        h: spec.h,
-        color: kind === 'tires' ? '#1c1917' : kind === 'barrel' ? '#ea580c' : '#6b7280'
-      });
     }
+
+  // On-track Jump Ramps, Tabletops, Sky Arch Bridges & Rhythm Whoops
+  const ramps: TrackRamp[] = [];
+  const rampSlots: Array<{ targetS: number; kind: TrackRampKind }> = [
+    { targetS: 0.16, kind: 'kicker' },
+    { targetS: 0.30, kind: 'tabletop' },
+    { targetS: 0.45, kind: 'bridge' },
+    { targetS: 0.60, kind: 'whoops' },
+    { targetS: 0.75, kind: 'kicker' },
+    { targetS: 0.84, kind: 'tabletop' }
+  ];
+  for (let rI = 0; rI < rampSlots.length; rI++) {
+    const slot = rampSlots[rI];
+    const centerIdx = Math.floor(slot.targetS * SAMPLE_COUNT) % SAMPLE_COUNT;
+    let bestIdx = centerIdx;
+    let bestCurv = Infinity;
+    for (let shift = -20; shift <= 20; shift++) {
+      const candIdx = (centerIdx + shift + SAMPLE_COUNT) % SAMPLE_COUNT;
+      const candS = candIdx / SAMPLE_COUNT;
+      if (candS < 0.09 || candS > 0.86) continue;
+      // Score lower curvature sections so ramps sit cleanly on fast straightaways/sweepers
+      const localMaxCurv = Math.max(
+        samples[candIdx].curvature,
+        samples[(candIdx - 3 + SAMPLE_COUNT) % SAMPLE_COUNT].curvature,
+        samples[(candIdx + 3) % SAMPLE_COUNT].curvature
+      );
+      if (localMaxCurv < bestCurv) {
+        bestCurv = localMaxCurv;
+        bestIdx = candIdx;
+      }
+    }
+    const samp = samples[bestIdx];
+    const kind = slot.kind;
+    const laneChoices = [0, -halfW * 0.25, halfW * 0.25];
+    const lateral = (kind === 'bridge' || kind === 'whoops')
+      ? 0
+      : laneChoices[(rI + (elevSeed % 3)) % laneChoices.length];
+    const halfWidth = kind === 'bridge'
+      ? halfW * 0.72
+      : kind === 'whoops'
+        ? halfW * 0.62
+        : kind === 'tabletop'
+          ? Math.min(halfW * 0.56, 5.2)
+          : Math.min(halfW * 0.44, 4.2);
+    const length = kind === 'bridge'
+      ? 34
+      : kind === 'tabletop'
+        ? 28
+        : kind === 'whoops'
+          ? 26
+          : 15;
+    const height = kind === 'bridge'
+      ? 3.4
+      : kind === 'tabletop'
+        ? 2.85
+        : kind === 'whoops'
+          ? 1.05
+          : 2.65;
+    const ramp: TrackRamp = {
+      id: ramps.length,
+      kind,
+      s: bestIdx / SAMPLE_COUNT,
+      idx: bestIdx,
+      lateral,
+      halfWidth,
+      length,
+      height,
+      bumps: kind === 'whoops' ? 3 : 1,
+      x: samp.pos.x + samp.right.x * lateral,
+      z: samp.pos.z + samp.right.z * lateral,
+      baseY: samp.y,
+      tx: samp.tangent.x,
+      tz: samp.tangent.z,
+      rx: samp.right.x,
+      rz: samp.right.z
+    };
+    ramps.push(ramp);
   }
 
-  // On-track Boost Pads & Coin Pickups (avoiding start grid, pit lane, and hazards)
+  // Filter out any hazards that collide with a ramp footprint
+  for (let hI = hazards.length - 1; hI >= 0; hI--) {
+    const eh = hazards[hI];
+    const clashRamp = ramps.some((rp) => {
+      const dx = eh.x - rp.x;
+      const dz = eh.z - rp.z;
+      const along = dx * rp.tx + dz * rp.tz;
+      const across = dx * rp.rx + dz * rp.rz;
+      return Math.abs(along) < rp.length * 0.65 + 4 && Math.abs(across) < rp.halfWidth + 2.2;
+    });
+    if (clashRamp) hazards.splice(hI, 1);
+  }
+
+  // On-track Boost Pads & Coin Pickups (including launch pads before kickers + floating sky coins!)
   const boostPads: BoostPad[] = [];
   const boostCount = 6;
   for (let b = 0; b < boostCount; b++) {
@@ -414,11 +750,23 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
       for (const eh of hazards) {
         if ((eh.x - px) ** 2 + (eh.z - pz) ** 2 < 64) { clash = true; break; }
       }
+      for (const rp of ramps) {
+        const dx = px - rp.x;
+        const dz = pz - rp.z;
+        const along = dx * rp.tx + dz * rp.tz;
+        const across = dx * rp.rx + dz * rp.rz;
+        if (Math.abs(along) < rp.length * 0.55 + 4 && Math.abs(across) < rp.halfWidth + 2.2) {
+          clash = true;
+          break;
+        }
+      }
       if (clash) continue;
       boostPads.push({
         id: boostPads.length,
         x: px,
         z: pz,
+        y: samp.y,
+        slope: samp.slope,
         s: tryIdx / SAMPLE_COUNT,
         idx: tryIdx,
         lateral: latPattern,
@@ -434,8 +782,64 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
     }
   }
 
+  // Place launch boost pads directly ahead of kicker jumps for arcade mega-air!
+  for (const rp of ramps) {
+    if (rp.kind !== 'kicker') continue;
+    const approachDist = rp.length * 0.5 + 5.5;
+    const px = rp.x - rp.tx * approachDist;
+    const pz = rp.z - rp.tz * approachDist;
+    const roadY = samples[rp.idx].y - samples[rp.idx].slope * approachDist;
+    boostPads.push({
+      id: boostPads.length,
+      x: px,
+      z: pz,
+      y: Math.max(0, roadY),
+      slope: samples[rp.idx].slope,
+      s: rp.s,
+      idx: rp.idx,
+      lateral: rp.lateral,
+      tx: rp.tx,
+      tz: rp.tz,
+      rx: rp.rx,
+      rz: rp.rz,
+      w: Math.min(3.5, rp.halfWidth * 1.3),
+      len: 7.2,
+      activeFlash: 0
+    });
+  }
+
   const coinPickups: CoinPickup[] = [];
-  const coinClusters = 6;
+  // 1) Aerial coin arcs floating high above kickers, tabletops, and bridges!
+  for (const rp of ramps) {
+    if (rp.kind === 'whoops') continue;
+    const arcCount = rp.kind === 'kicker' ? 3 : 3;
+    for (let k = 0; k < arcCount; k++) {
+      const along = rp.kind === 'kicker'
+        ? rp.length * 0.5 + 3.5 + k * 4.8
+        : (k - 1) * 5.2;
+      const arcBoost = rp.kind === 'kicker'
+        ? (rp.height + 1.4 + Math.sin(((k + 0.5) / arcCount) * Math.PI) * 1.4)
+        : (rp.height + 0.9);
+      const cx = rp.x + rp.tx * along;
+      const cz = rp.z + rp.tz * along;
+      const approxY = Math.max(0, rp.baseY + samples[rp.idx].slope * along) + arcBoost;
+      coinPickups.push({
+        id: coinPickups.length,
+        x: cx,
+        z: cz,
+        baseY: approxY,
+        s: rp.s,
+        lateral: rp.lateral,
+        value: 75,
+        collected: false,
+        respawnTimer: 0,
+        phase: (rp.id * 3 + k) * 0.5
+      });
+    }
+  }
+
+  // 2) Road gold coin lines
+  const coinClusters = 5;
   for (let c = 0; c < coinClusters; c++) {
     const startFrac = 0.08 + (c / coinClusters) * 0.78;
     const baseIdx = Math.floor(startFrac * SAMPLE_COUNT) % SAMPLE_COUNT;
@@ -454,11 +858,22 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
       for (const bp of boostPads) {
         if ((bp.x - cx) ** 2 + (bp.z - cz) ** 2 < 36) { clash = true; break; }
       }
+      for (const rp of ramps) {
+        const dx = cx - rp.x;
+        const dz = cz - rp.z;
+        const along = dx * rp.tx + dz * rp.tz;
+        const across = dx * rp.rx + dz * rp.rz;
+        if (Math.abs(along) < rp.length * 0.55 + 3 && Math.abs(across) < rp.halfWidth + 1.8) {
+          clash = true;
+          break;
+        }
+      }
       if (clash) continue;
       coinPickups.push({
         id: coinPickups.length,
         x: cx,
         z: cz,
+        baseY: samp.y + 1.05,
         s: idx / SAMPLE_COUNT,
         lateral: lat,
         value: 50,
@@ -481,6 +896,7 @@ export function buildTrackWorldData(trackDef: any, weather: string): TrackWorldD
     weather,
     props,
     hazards,
+    ramps,
     boostPads,
     coinPickups,
     sampleProps
@@ -1020,6 +1436,7 @@ export class RealLifeRenderer {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   world3d: RealWorld3DEngine;
+  bike3d: DirtBike3DRenderer;
   width = window.innerWidth;
   height = window.innerHeight;
   dpr = 1;
@@ -1038,6 +1455,7 @@ export class RealLifeRenderer {
   rainDrops: Array<{ x: number; y: number; len: number; spd: number }> = [];
   windshieldDrops: Array<{ x: number; y: number; r: number; vy: number; vx: number }> = [];
   smoothCamYaw: number | null = null;
+  smoothCamY: number | null = null;
   smoothFov = 55;
   smoothRoll = 0;
   skidTick = 0;
@@ -1050,6 +1468,7 @@ export class RealLifeRenderer {
     container.appendChild(this.canvas);
     this.ctx = this.canvas.getContext('2d')!;
     this.world3d = new RealWorld3DEngine();
+    this.bike3d = new DirtBike3DRenderer();
     this.resize();
     this.initRain();
     this.preloadAssets();
@@ -1110,6 +1529,7 @@ export class RealLifeRenderer {
     this.canvas.height = Math.max(1, Math.floor(this.height * this.dpr));
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.world3d.resize(this.width, this.height, this.dpr);
+    this.bike3d.resize(this.width, this.height, this.dpr);
   }
 
   getCarSprite(
@@ -1186,123 +1606,166 @@ export class RealLifeRenderer {
     ctx.fillStyle = '#090a0f';
     ctx.fillRect(0, 0, W, H);
 
-    const carClass = getCarClassFromBodyType(carDef?.bodyType);
-    const studioKey =
-      carClass === 'muscle'
-        ? 'studio_muscle'
-        : carClass === 'hyper'
-          ? 'studio_hyper'
-          : 'studio_gt';
-
+    const isBike = carDef?.bodyType === 'dirtbike';
     const color = (custom && custom.color) || carDef.defaultColor;
     const spoiler = (custom && custom.spoiler) || 'street';
     const wheels = (custom && custom.wheels) || '5spoke';
-    const studioImg = this.getStudioShowcaseImage(studioKey, color);
 
-    const yawDelta = Math.atan2(Math.sin(orbitYaw - 0.8), Math.cos(orbitYaw - 0.8));
-    const rearBlend = !isMenu ? clamp((Math.abs(yawDelta) - 0.75) / 0.45, 0, 1) : 0;
-
-    if (studioImg && rearBlend < 0.99) {
-      const iw = studioImg.width;
-      const ih = studioImg.height;
-      const baseScale = Math.max(W / iw, H / ih);
-      const minZoom = isMenu ? 1.04 + Math.sin(nowSec * 0.35) * 0.025 : 1.14;
-      const zoom = isMenu ? minZoom : clamp(1.52 - (orbitDist - 4.2) * 0.055, minZoom, 1.52);
-      const dw = iw * baseScale * zoom;
-      const dh = ih * baseScale * zoom;
-      const maxPanX = Math.max(0, (dw - W) * 0.48);
-      const maxPanY = Math.max(0, (dh - H) * 0.48);
-      const panX = isMenu
-        ? Math.sin(nowSec * 0.25) * Math.min(28, maxPanX)
-        : clamp(Math.sin(yawDelta) * maxPanX * 1.4, -maxPanX, maxPanX);
-      const panY = isMenu
-        ? 0
-        : clamp((orbitPitch - 0.28) * maxPanY * 1.6, -maxPanY, maxPanY);
-      const dx = (W - dw) * 0.5 + panX + (isMenu ? W * 0.08 : 0);
-      const dy = (H - dh) * 0.5 - panY;
-
-      ctx.save();
-      ctx.globalAlpha = 1 - rearBlend;
-      ctx.drawImage(studioImg, dx, dy, dw, dh);
-      ctx.restore();
-    } else if (!studioImg) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#18181b');
-      g.addColorStop(1, '#09090b');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // Rear Garage Angle Showcase (displays painted Rear Widebody/Muscle/Hyper + live Spoiler & Floor Reflection)
-    if (rearBlend > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = rearBlend;
+    if (isBike) {
+      // Dark architectural Autoshow Studio Backdrop + overhead softbox strip + 3D Bike Turntable
       const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, '#0a0d13');
-      bg.addColorStop(0.55, '#131722');
-      bg.addColorStop(0.58, '#1a1e28');
-      bg.addColorStop(1, '#080a0f');
+      bg.addColorStop(0, '#07090d');
+      bg.addColorStop(0.56, '#141925');
+      bg.addColorStop(0.62, '#1b202c');
+      bg.addColorStop(1, '#06080c');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Overhead diffused softbox studio light strip
-      const lg = ctx.createLinearGradient(0, H * 0.07, 0, H * 0.16);
+      const lg = ctx.createLinearGradient(0, H * 0.06, 0, H * 0.16);
       lg.addColorStop(0, 'rgba(255,255,255,0)');
-      lg.addColorStop(0.5, 'rgba(248,250,252,0.82)');
+      lg.addColorStop(0.5, 'rgba(248,250,252,0.75)');
       lg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = lg;
-      ctx.fillRect(W * 0.22, H * 0.08, W * 0.56, H * 0.05);
+      ctx.fillRect(W * 0.24, H * 0.08, W * 0.52, H * 0.05);
 
-      const scaleZoom = clamp(1.35 - (orbitDist - 4.2) * 0.06, 0.75, 1.45);
-      const unitScale = H * 0.175 * scaleZoom;
-      this.drawRearCarSprite(
-        W * 0.5,
-        H * 0.72,
-        unitScale,
-        color,
-        false,
-        true,
-        false,
-        '',
-        0,
-        0,
-        spoiler,
-        wheels,
-        true,
-        carClass,
-        'sunny'
-      );
-      ctx.restore();
-    }
+      if (this.bike3d.available) {
+        this.bike3d.renderBikeStudio(ctx, W, H, carDef, custom, weather, orbitYaw, orbitDist, isMenu, nowSec, orbitPitch);
+      } else {
+        this.drawDirtBikeFallback(W * (isMenu && W >= 960 ? 0.62 : 0.5), H * 0.72, Math.min(H * 0.16, W * 0.24), color, false, false, false, '');
+      }
 
-    if (!isMenu && rearBlend < 0.99) {
-      ctx.save();
-      ctx.globalAlpha = 1 - rearBlend;
-      const ringGrad = ctx.createRadialGradient(W * 0.5, H * 0.73, W * 0.08, W * 0.5, H * 0.73, W * 0.34);
-      ringGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-      ringGrad.addColorStop(0.82, 'rgba(255, 42, 85, 0.12)');
-      ringGrad.addColorStop(0.92, 'rgba(255, 255, 255, 0.16)');
-      ringGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = ringGrad;
-      ctx.beginPath();
-      ctx.ellipse(W * 0.5, H * 0.74, W * 0.33, H * 0.085, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+      if (!isMenu && W > 960) {
+        const rimLabel = wheels === '5spoke' ? 'BRUSHED ALLOY' : wheels === 'mesh' ? 'GOLD EXCEL' : wheels === 'deep' ? 'CRIMSON PRO' : 'STEALTH CARBON';
+        const kitLabel = spoiler === 'none' ? 'STOCK ENDURO' : spoiler === 'street' ? 'FACTORY MX' : spoiler === 'gt' ? 'DUAL EXHAUST + GUARDS' : 'BAJA RALLY';
+        ctx.save();
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = 8;
+        ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`360° MOTO STUDIO   ·   ${kitLabel}   ·   ${rimLabel}`, W * 0.5, H - 72);
+        ctx.restore();
+      }
+    } else {
+      const carClass = getCarClassFromBodyType(carDef?.bodyType);
+      const studioKey =
+        carClass === 'muscle'
+          ? 'studio_muscle'
+          : carClass === 'hyper'
+            ? 'studio_hyper'
+            : 'studio_gt';
 
-    if (!isMenu) {
-      const wheelLabel = wheels === '5spoke' ? '5-SPOKE SPORT' : wheels === 'mesh' ? 'MULTI-SPOKE MESH' : wheels === 'deep' ? 'DEEP DISH DRIFT' : 'CARBON AERO';
-      const wingLabel = spoiler === 'none' ? 'STOCK LIP' : spoiler === 'street' ? 'STREET WING' : spoiler === 'gt' ? 'GT CARBON WING' : 'DUCKTAIL';
-      const angleLabel = rearBlend > 0.5 ? 'REAR STUDIO' : 'AUTOSHOW 3/4';
-      ctx.save();
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-      ctx.shadowBlur = 8;
-      ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${angleLabel}   ·   ${wingLabel}   ·   ${wheelLabel}`, W * 0.5, H - 72);
-      ctx.restore();
+      const studioImg = this.getStudioShowcaseImage(studioKey, color);
+
+      const yawDelta = Math.atan2(Math.sin(orbitYaw - 0.8), Math.cos(orbitYaw - 0.8));
+      const rearBlend = !isMenu ? clamp((Math.abs(yawDelta) - 0.75) / 0.45, 0, 1) : 0;
+
+      if (studioImg && rearBlend < 0.99) {
+        const iw = studioImg.width;
+        const ih = studioImg.height;
+        const isPortrait = W < H * 0.95;
+        const coverScale = Math.max(W / iw, H / ih);
+        const containScale = Math.min(W / iw, H / ih);
+        const baseScale = isPortrait ? Math.max(coverScale * 0.58, containScale * 1.18) : coverScale;
+        const minZoom = isMenu ? 1.04 + Math.sin(nowSec * 0.35) * 0.025 : 1.14;
+        const zoom = isMenu ? minZoom : clamp(1.52 - (orbitDist - 4.2) * 0.055, minZoom, 1.52);
+        const dw = iw * baseScale * zoom;
+        const dh = ih * baseScale * zoom;
+        const maxPanX = Math.max(0, (dw - W) * 0.48);
+        const maxPanY = Math.max(0, (dh - H) * 0.48);
+        const panX = isMenu
+          ? Math.sin(nowSec * 0.25) * Math.min(28, maxPanX)
+          : clamp(Math.sin(yawDelta) * maxPanX * 1.4, -maxPanX, maxPanX);
+        const panY = isMenu
+          ? 0
+          : clamp((orbitPitch - 0.28) * maxPanY * 1.6, -maxPanY, maxPanY);
+        const dx = (W - dw) * 0.5 + panX + (isMenu && W >= 960 ? W * 0.08 : 0);
+        const dy = (H - dh) * 0.5 - panY + (isPortrait && !isMenu ? -H * 0.04 : 0);
+
+        ctx.save();
+        ctx.globalAlpha = 1 - rearBlend;
+        ctx.drawImage(studioImg, dx, dy, dw, dh);
+        ctx.restore();
+      } else if (!studioImg) {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#18181b');
+        g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Rear Garage Angle Showcase (displays painted Rear Widebody/Muscle/Hyper + live Spoiler & Floor Reflection)
+      if (rearBlend > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = rearBlend;
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#0a0d13');
+        bg.addColorStop(0.55, '#131722');
+        bg.addColorStop(0.58, '#1a1e28');
+        bg.addColorStop(1, '#080a0f');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Overhead diffused softbox studio light strip
+        const lg = ctx.createLinearGradient(0, H * 0.07, 0, H * 0.16);
+        lg.addColorStop(0, 'rgba(255,255,255,0)');
+        lg.addColorStop(0.5, 'rgba(248,250,252,0.82)');
+        lg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(W * 0.22, H * 0.08, W * 0.56, H * 0.05);
+
+        const scaleZoom = clamp(1.35 - (orbitDist - 4.2) * 0.06, 0.75, 1.45);
+        const unitScale = Math.min(H * 0.175, W * 0.22) * scaleZoom;
+        this.drawRearCarSprite(
+          W * 0.5,
+          H * (W <= 960 ? 0.62 : 0.72),
+          unitScale,
+          color,
+          false,
+          true,
+          false,
+          '',
+          0,
+          0,
+          spoiler,
+          wheels,
+          true,
+          carClass,
+          'sunny'
+        );
+        ctx.restore();
+      }
+
+      if (!isMenu && rearBlend < 0.99) {
+        ctx.save();
+        ctx.globalAlpha = 1 - rearBlend;
+        const ringGrad = ctx.createRadialGradient(W * 0.5, H * 0.73, W * 0.08, W * 0.5, H * 0.73, W * 0.34);
+        ringGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        ringGrad.addColorStop(0.82, 'rgba(255, 42, 85, 0.12)');
+        ringGrad.addColorStop(0.92, 'rgba(255, 255, 255, 0.16)');
+        ringGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = ringGrad;
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, H * 0.74, W * 0.33, H * 0.085, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (!isMenu && W > 960) {
+        const wheelLabel = wheels === '5spoke' ? '5-SPOKE SPORT' : wheels === 'mesh' ? 'MULTI-SPOKE MESH' : wheels === 'deep' ? 'DEEP DISH DRIFT' : 'CARBON AERO';
+        const wingLabel = spoiler === 'none' ? 'STOCK LIP' : spoiler === 'street' ? 'STREET WING' : spoiler === 'gt' ? 'GT CARBON WING' : 'DUCKTAIL';
+        const angleLabel = rearBlend > 0.5 ? 'REAR STUDIO' : 'AUTOSHOW 3/4';
+        ctx.save();
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = 8;
+        ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${angleLabel}   ·   ${wingLabel}   ·   ${wheelLabel}`, W * 0.5, H - 72);
+        ctx.restore();
+      }
     }
 
     if (weather === 'sunset') {
@@ -1365,7 +1828,7 @@ export class RealLifeRenderer {
     player: any;
     cars: any[];
     remotes: Map<string, any>;
-    ghostCar: { x: number; z: number; h: number; color: string } | null;
+    ghostCar: { x: number; y?: number; z: number; h: number; color: string } | null;
     smokeData: any[];
     cameraMode: number; // 0 = Real Chase, 1 = Real Cockpit POV, 2 = Aerial Drone 3D
     isPhoto: boolean;
@@ -1395,14 +1858,14 @@ export class RealLifeRenderer {
       ctx.translate(-W * 0.5, -H * 0.5);
     }
 
-    // Stamp realistic rubber skid marks into 3D asphalt during drifts / hard braking
+    // Stamp realistic rubber skid marks into 3D asphalt during drifts / hard braking (only when grounded!)
     if (this.world3d.available && !params.isPhoto) {
       this.skidTick++;
       if (this.skidTick % 2 === 0) {
         for (let i = 0; i < params.cars.length; i++) {
           const c = params.cars[i];
-          if ((c.drifting || (c.braking && Math.abs(c.speed) > 28)) && Math.abs(c.speed) > 10) {
-            this.world3d.addSkidMark(c.x, c.z, c.heading, c.drifting ? 0.85 : 0.45);
+          if (!c.airborne && (c.drifting || (c.braking && Math.abs(c.speed) > 28)) && Math.abs(c.speed) > 10) {
+            this.world3d.addSkidMark(c.x, c.y || 0, c.z, c.heading, c.drifting ? 0.85 : 0.45, c.carDef?.bodyType === 'dirtbike');
           }
         }
       }
@@ -1445,7 +1908,7 @@ export class RealLifeRenderer {
       player: any;
       cars: any[];
       remotes: Map<string, any>;
-      ghostCar: { x: number; z: number; h: number; color: string } | null;
+      ghostCar: { x: number; y?: number; z: number; h: number; color: string } | null;
       smokeData: any[];
       cameraMode: number;
       isPhoto: boolean;
@@ -1466,6 +1929,7 @@ export class RealLifeRenderer {
     const isRain = weather === 'rain';
     const isSunset = weather === 'sunset';
     const isCockpit = cameraMode === 1 && !params.isPhoto;
+    const playerIsBike = player.carDef?.bodyType === 'dirtbike';
 
     const bgKey =
       track.def.theme === 'desert' ? 'bg_desert'
@@ -1473,23 +1937,35 @@ export class RealLifeRenderer {
           : track.def.theme === 'coastal' ? 'bg_coastal' : 'bg_city';
     const bgImg = this.rawImages[bgKey] || null;
 
-    // 1. TRUE 3D CAMERA POSE (Dynamic speed FOV + weight transfer + smooth corner follow)
+    // 1. TRUE 3D CAMERA POSE (Dynamic speed FOV + hill/ramp elevation + weight transfer + bike lean)
     const currentYaw = this.smoothCamYaw ?? player.heading;
     const nextYaw = dampAngle(currentYaw, player.heading, 14, 1 / 60);
     this.smoothCamYaw = nextYaw;
 
+    const playerY = Number(player.y || 0);
+    const playerSurf = sampleTrackSurface(track, player.x, player.z, player.trackIdx ?? -1);
+    const playerGroundY = player.groundY ?? playerSurf.surfaceY;
+    const targetCamBaseY = isCockpit ? playerY : lerp(playerGroundY, playerY, 0.72);
+    const smoothBaseY = this.smoothCamY === null ? targetCamBaseY : damp(this.smoothCamY, targetCamBaseY, isCockpit ? 18 : 11, 1 / 60);
+    this.smoothCamY = smoothBaseY;
+
     const isBoosted = Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0);
     const speedNorm = clamp(Math.abs(player.speed || 0) / 86, 0, 1);
+    const aspect = Math.max(0.35, W / Math.max(1, H));
+    const isPortrait = aspect < 0.95;
+    const portraitFovBoost = aspect < 1.1 ? clamp((1.1 - aspect) * 30, 0, 21) : 0;
     const targetFov = params.isPhoto
-      ? clamp(params.photoFov, 26, 86)
+      ? clamp(params.photoFov + portraitFovBoost * 0.65, 26, 92)
       : isCockpit
-        ? 56 + speedNorm * 8 + (isBoosted ? 6 : 0)
-        : 52 + speedNorm * 9 + (isBoosted ? 7 : 0);
+        ? (playerIsBike ? 64 : 56) + speedNorm * 8 + (isBoosted ? 6 : 0) + portraitFovBoost * 0.65
+        : 52 + speedNorm * 9 + (isBoosted ? 7 : 0) + portraitFovBoost;
     this.smoothFov = damp(this.smoothFov, targetFov, 7, 1 / 60);
 
     const targetRoll = params.isPhoto
       ? 0
-      : clamp((player.latSpeedVisual || 0) * 0.42 + (params.keys.right ? -0.012 : params.keys.left ? 0.012 : 0), -0.03, 0.03);
+      : playerIsBike
+        ? clamp(-(player.leanVisual || 0) * (isCockpit ? 0.42 : 0.16), -0.22, 0.22)
+        : clamp((player.latSpeedVisual || 0) * 0.42 + (params.keys.right ? -0.012 : params.keys.left ? 0.012 : 0), -0.03, 0.03);
     this.smoothRoll = damp(this.smoothRoll, targetRoll, 9, 1 / 60);
 
     let camX: number;
@@ -1502,35 +1978,42 @@ export class RealLifeRenderer {
 
     if (params.isPhoto) {
       const pitch = clamp(params.orbitPitch ?? 0.22, 0.05, 0.95);
-      const dist = clamp(params.orbitDist, 4.2, 16);
+      const dist = clamp(params.orbitDist * (isPortrait ? 1.18 : 1), 4.2, 18);
       camYaw = params.orbitYaw;
       const horiz = Math.cos(pitch) * dist;
-      camY = 0.85 + Math.sin(pitch) * dist;
+      camY = playerY + 0.85 + Math.sin(pitch) * dist;
       camX = player.x - Math.sin(camYaw) * horiz;
       camZ = player.z - Math.cos(camYaw) * horiz;
       lookX = player.x;
-      lookY = 0.95;
+      lookY = playerY + 0.95;
       lookZ = player.z;
     } else if (isCockpit) {
       camYaw = player.heading;
-      const roadVib = Math.sin(nowSec * 36) * Math.min(0.025, speedNorm * 0.025);
-      camX = player.x + Math.sin(camYaw) * 0.55;
-      camZ = player.z + Math.cos(camYaw) * 0.55;
-      camY = 1.54 + roadVib;
+      const roadVib = player.airborne ? 0 : Math.sin(nowSec * 36) * Math.min(0.025, speedNorm * 0.025);
+      const fwdOff = playerIsBike ? 0.34 : 0.55;
+      camX = player.x + Math.sin(camYaw) * fwdOff;
+      camZ = player.z + Math.cos(camYaw) * fwdOff;
+      camY = playerY + (playerIsBike ? 1.62 : 1.54) + roadVib;
       lookX = camX + Math.sin(camYaw) * 42;
-      lookY = 0.65;
       lookZ = camZ + Math.cos(camYaw) * 42;
+      const aheadSurf = sampleTrackSurface(track, camX + Math.sin(camYaw) * 24, camZ + Math.cos(camYaw) * 24, player.trackIdx ?? -1);
+      const cockpitPitchShift = clamp((player.pitchVisual || 0) * 14, -7.5, 9.5);
+      lookY = lerp(playerY, aheadSurf.roadY, 0.65) + (playerIsBike ? 0.72 : 0.65) + cockpitPitchShift;
     } else {
       const driftOffset = clamp((player.latSpeedVisual || 0) * 1.6, -0.09, 0.09);
       camYaw = nextYaw + driftOffset;
-      const camDist = 6.2 + speedNorm * 0.45 + (isBoosted ? 0.55 : 0);
-      const roadVib = Math.sin(nowSec * 32) * Math.min(0.03, speedNorm * 0.03);
+      const airScale = player.airborne ? 1 + clamp((playerY - playerGroundY) * 0.04, 0, 0.16) : 1;
+      const camDist = ((playerIsBike ? 5.1 : 6.2) + speedNorm * 0.45 + (isBoosted ? 0.52 : 0)) * (isPortrait ? 1.14 : 1) * airScale;
+      const roadVib = player.airborne ? 0 : Math.sin(nowSec * 32) * Math.min(0.03, speedNorm * 0.03);
       camX = player.x - Math.sin(camYaw) * camDist;
       camZ = player.z - Math.cos(camYaw) * camDist;
-      camY = 2.38 + roadVib;
+      const behindSurf = sampleTrackSurface(track, camX, camZ, player.trackIdx ?? -1);
+      const minClearY = Math.max(smoothBaseY, behindSurf.roadY + 0.6 - (playerIsBike ? 2.12 : 2.38));
+      camY = minClearY + (playerIsBike ? 2.12 : 2.38) + (isPortrait ? 0.34 : 0) + roadVib;
       lookX = player.x + Math.sin(camYaw) * 28;
-      lookY = 1.25;
       lookZ = player.z + Math.cos(camYaw) * 28;
+      const aheadSurf = sampleTrackSurface(track, player.x + Math.sin(camYaw) * 20, player.z + Math.cos(camYaw) * 20, player.trackIdx ?? -1);
+      lookY = lerp(smoothBaseY, aheadSurf.roadY, 0.45) + (playerIsBike ? 1.08 : 1.25);
     }
 
     // 2. RENDER PHOTOREALISTIC 3D WEBGL PBR WORLD
@@ -1540,23 +2023,32 @@ export class RealLifeRenderer {
         track,
         { camX, camY, camZ, lookX, lookY, lookZ, fovDeg: this.smoothFov, rollRad: this.smoothRoll },
         player.x,
+        playerY,
         player.z,
         player.heading,
-        nowSec
+        nowSec,
+        playerIsBike
       );
       ctx.drawImage(this.world3d.renderer.domElement, 0, 0, W, H);
     }
 
-    // 3. COMPOSITE PHOTOREALISTIC CARS & VOLUMETRIC SMOKE / RAIN SPRAY IN EXACT 3D CAMERA SPACE
+    // 3. COMPOSITE PHOTOREALISTIC VEHICLES & VOLUMETRIC SMOKE / RAIN SPRAY IN EXACT 3D CAMERA SPACE
     const drawList: Array<{ z: number; fn: () => void }> = [];
 
     const oppList: Array<{
       x: number;
+      y: number;
+      groundY: number;
       z: number;
       h: number;
       color: string;
       name: string;
       carClass: CarClassKey;
+      isBike: boolean;
+      lean: number;
+      pitch: number;
+      steer: number;
+      wheelSpin: number;
       isGhost?: boolean;
       braking?: boolean;
       nitroActive?: boolean;
@@ -1570,13 +2062,22 @@ export class RealLifeRenderer {
 
     cars.forEach((c) => {
       if (c === player) return;
+      const cy = Number(c.y || 0);
+      const cg = c.groundY ?? sampleTrackSurface(track, c.x, c.z, c.trackIdx ?? -1).surfaceY;
       oppList.push({
         x: c.x,
+        y: cy,
+        groundY: cg,
         z: c.z,
         h: c.heading,
         color: c.colorHex || c.carDef.defaultColor,
         name: c.name,
         carClass: getCarClassFromBodyType(c.carDef?.bodyType),
+        isBike: c.carDef?.bodyType === 'dirtbike',
+        lean: c.leanVisual || 0,
+        pitch: c.pitchVisual || 0,
+        steer: c.steerVisual || 0,
+        wheelSpin: c.wheelSpin || 0,
         braking: c.braking,
         nitroActive: Boolean(c.nitroActive || (c.boostPadTimer || 0) > 0),
         drifting: Boolean(c.drifting),
@@ -1589,13 +2090,22 @@ export class RealLifeRenderer {
     });
 
     remotes.forEach((r) => {
+      const rSurf = sampleTrackSurface(track, r.x, r.z, r.trackIdx ?? -1);
+      const ry = Number(r.y ?? rSurf.surfaceY);
       oppList.push({
         x: r.x,
+        y: ry,
+        groundY: rSurf.surfaceY,
         z: r.z,
         h: r.heading,
         color: r.colorHex || r.carDef.defaultColor,
         name: r.name,
         carClass: getCarClassFromBodyType(r.carDef?.bodyType),
+        isBike: r.carDef?.bodyType === 'dirtbike',
+        lean: clamp((r.targetSteer || 0) * 0.42, -0.5, 0.5),
+        pitch: r.nitroActive ? 0.14 : r.braking ? -0.10 : clamp(rSurf.surfaceSlope * 0.85, -0.25, 0.25),
+        steer: r.steerVisual || 0,
+        wheelSpin: nowSec * Math.max(8, Math.abs(r.speed || 35) * 0.9),
         braking: r.braking,
         nitroActive: r.nitroActive,
         drifting: Boolean(r.drifting),
@@ -1608,13 +2118,23 @@ export class RealLifeRenderer {
     });
 
     if (ghostCar) {
+      const gSurf = sampleTrackSurface(track, ghostCar.x, ghostCar.z);
       oppList.push({
         x: ghostCar.x,
+        y: typeof ghostCar.y === 'number' ? ghostCar.y : gSurf.surfaceY,
+        groundY: gSurf.surfaceY,
         z: ghostCar.z,
         h: ghostCar.h,
         color: '#06b6d4',
         name: 'GHOST',
         carClass: getCarClassFromBodyType(player.carDef?.bodyType),
+        isBike: playerIsBike,
+        lean: 0,
+        pitch: clamp(gSurf.surfaceSlope * 0.85, -0.25, 0.25),
+        steer: 0,
+        wheelSpin: nowSec * 14,
+        spoiler: player.spoiler || 'street',
+        wheels: player.wheels || '5spoke',
         isGhost: true
       });
     }
@@ -1622,11 +2142,18 @@ export class RealLifeRenderer {
     if (params.isPhoto) {
       oppList.push({
         x: player.x,
+        y: playerY,
+        groundY: playerGroundY,
         z: player.z,
         h: player.heading,
         color: player.colorHex || player.carDef.defaultColor,
         name: '',
         carClass: getCarClassFromBodyType(player.carDef?.bodyType),
+        isBike: playerIsBike,
+        lean: player.leanVisual || 0,
+        pitch: player.pitchVisual || 0,
+        steer: player.steerVisual || 0,
+        wheelSpin: player.wheelSpin || 0,
         braking: params.keys.brake || params.keys.drift,
         nitroActive: isBoosted,
         drifting: Boolean(player.drifting),
@@ -1639,8 +2166,11 @@ export class RealLifeRenderer {
 
     for (let i = 0; i < oppList.length; i++) {
       const opp = oppList[i];
-      const proj = this.world3d.projectWorldPoint(opp.x, 0, opp.z);
+      const proj = this.world3d.projectWorldPoint(opp.x, opp.y, opp.z);
       if (!proj.visible || proj.depth > 250 || proj.sx < -280 || proj.sx > W + 280) continue;
+      const gProj = this.world3d.projectWorldPoint(opp.x, opp.groundY, opp.z);
+      const airGapPx = Math.max(0, gProj.sy - proj.sy);
+      const oppAirH = Math.max(0, opp.y - opp.groundY);
 
       let yawDiff = opp.h - camYaw;
       while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
@@ -1652,10 +2182,56 @@ export class RealLifeRenderer {
       drawList.push({
         z: proj.depth,
         fn: () => {
-          // Wet rain tire spray mist behind moving opponent cars
-          if (isRain && !opp.isGhost && (opp.speed || 0) > 18 && proj.depth < 95) {
-            this.drawRainSpray(proj.sx, proj.sy, proj.scalePxPerMeter, clamp((opp.speed || 0) / 70, 0.2, 1));
+          // Wet rain tire spray mist behind moving opponent vehicles (grounded)
+          if (isRain && !opp.isGhost && oppAirH < 0.25 && (opp.speed || 0) > 18 && proj.depth < 95) {
+            this.drawRainSpray(gProj.sx, gProj.sy, gProj.scalePxPerMeter, clamp((opp.speed || 0) / 70, 0.2, 1), opp.isBike);
           }
+
+          if (opp.isBike) {
+            ctx.save();
+            if (fogFade > 0.02) ctx.globalAlpha = 1 - fogFade * 0.35;
+            const shScale = gProj.scalePxPerMeter * Math.max(0.45, 1 - oppAirH * 0.08);
+            this.drawBikeGroundShadow(gProj.sx, gProj.sy, shScale, !!opp.braking && oppAirH < 0.2, !!opp.isGhost, isRain || isNight);
+            if (this.bike3d.available) {
+              const bikeState: BikeRenderState = {
+                x: opp.x,
+                y: opp.y,
+                z: opp.z,
+                heading: opp.h,
+                lean: opp.lean,
+                pitch: opp.pitch,
+                steer: opp.steer,
+                wheelSpin: opp.wheelSpin,
+                colorHex: opp.color,
+                wheelStyle: opp.wheels || '5spoke',
+                kitStyle: opp.spoiler || 'street',
+                braking: !!opp.braking,
+                nitroActive: !!opp.nitroActive,
+                isGhost: !!opp.isGhost,
+                isNight,
+                isRain,
+                isSunset
+              };
+              this.bike3d.renderBikeInRace(this.world3d.camera, ctx, W, H, bikeState, nowSec);
+            } else {
+              this.drawDirtBikeFallback(proj.sx, proj.sy, proj.scalePxPerMeter, opp.color, !!opp.isGhost, !!opp.braking, !!opp.nitroActive, '');
+            }
+            if (opp.showTag && opp.name && proj.scalePxPerMeter > 10) {
+              const tagY = proj.sy - proj.scalePxPerMeter * 1.95 - 16;
+              ctx.fillStyle = 'rgba(8, 10, 16, 0.78)';
+              ctx.fillRect(proj.sx - 48, tagY - 10, 96, 20);
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+              ctx.strokeRect(proj.sx - 48, tagY - 10, 96, 20);
+              ctx.fillStyle = '#f8fafc';
+              ctx.font = '700 11px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(opp.name.slice(0, 14), proj.sx, tagY);
+            }
+            ctx.restore();
+            return;
+          }
+
           ctx.save();
           if (fogFade > 0.02) ctx.globalAlpha = 1 - fogFade * 0.35;
           this.drawRearCarSprite(
@@ -1671,9 +2247,10 @@ export class RealLifeRenderer {
             0,
             opp.spoiler || 'street',
             opp.wheels || '5spoke',
-            isRain || isNight,
+            (isRain || isNight) && oppAirH < 0.2,
             opp.carClass,
-            weather
+            weather,
+            airGapPx
           );
           ctx.restore();
         }
@@ -1717,7 +2294,7 @@ export class RealLifeRenderer {
       }
     }
 
-    // 5. FOREGROUND PLAYER CAR (Chase) OR REAL-LIFE COCKPIT POV
+    // 5. FOREGROUND PLAYER VEHICLE (Chase) OR REAL-LIFE COCKPIT / HANDLEBAR POV
     if (params.isPhoto) return;
 
     const steerRoll =
@@ -1726,41 +2303,106 @@ export class RealLifeRenderer {
     const bounce = Math.sin(nowSec * 36) * Math.min(2.2, Math.abs(player.speed || 0) * 0.025);
 
     if (isCockpit) {
-      // Subtle curved windshield reflection glare across top of view
-      const glassGrad = ctx.createLinearGradient(0, 0, 0, H * 0.34);
-      glassGrad.addColorStop(0, isNight ? 'rgba(148, 163, 184, 0.10)' : isSunset ? 'rgba(255, 200, 150, 0.14)' : 'rgba(224, 242, 254, 0.12)');
-      glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = glassGrad;
-      ctx.fillRect(0, 0, W, H * 0.34);
+      if (playerIsBike) {
+        this.drawBikeHandlebarPOV(W, H, player, params.keys, isNight, isSunset, isRain, nowSec, bounce);
+      } else {
+        // Subtle curved windshield reflection glare across top of view
+        const glassGrad = ctx.createLinearGradient(0, 0, 0, H * 0.34);
+        glassGrad.addColorStop(0, isNight ? 'rgba(148, 163, 184, 0.10)' : isSunset ? 'rgba(255, 200, 150, 0.14)' : 'rgba(224, 242, 254, 0.12)');
+        glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = glassGrad;
+        ctx.fillRect(0, 0, W, H * 0.34);
 
-      if (this.cockpitOverlay) {
-        const img = this.cockpitOverlay;
-        const sc = Math.max(W / img.width, H / img.height) * 1.05;
-        const dw = img.width * sc;
-        const dh = img.height * sc;
-        const steerShift = params.keys.left ? 16 : params.keys.right ? -16 : 0;
-        ctx.save();
-        ctx.translate(W * 0.5 + steerShift, H * 0.60 + bounce * 0.75);
-        ctx.rotate(steerRoll * 0.48);
-        ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
-        ctx.restore();
+        if (this.cockpitOverlay) {
+          const img = this.cockpitOverlay;
+          const sc = Math.max(W / img.width, H / img.height) * 1.05;
+          const dw = img.width * sc;
+          const dh = img.height * sc;
+          const steerShift = params.keys.left ? 16 : params.keys.right ? -16 : 0;
+          ctx.save();
+          ctx.translate(W * 0.5 + steerShift, H * 0.60 + bounce * 0.75);
+          ctx.rotate(steerRoll * 0.48);
+          ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+          ctx.restore();
+        }
+      }
+    } else if (playerIsBike) {
+      const pProj = this.world3d.projectWorldPoint(player.x, playerY, player.z);
+      const pgProj = this.world3d.projectWorldPoint(player.x, playerGroundY, player.z);
+      const airH = Math.max(0, playerY - playerGroundY);
+      const bikeX = clamp(pProj.sx, W * 0.35, W * 0.65);
+      const bikeY = clamp(pProj.sy, H * (player.airborne ? 0.45 : isPortrait ? 0.66 : 0.72), H * (isPortrait ? 0.78 : 0.88)) + (player.airborne ? 0 : bounce * 0.5);
+      const gShadowY = clamp(pgProj.sy, H * (isPortrait ? 0.66 : 0.72), H * (isPortrait ? 0.86 : 0.93));
+      const baseScale = Math.min(H, W * 1.28);
+      const pScale = clamp(pProj.scalePxPerMeter || (baseScale * 0.175), baseScale * 0.12, baseScale * 0.25);
+      const isBraking = params.keys.brake || params.keys.drift;
+      const pColor = player.colorHex || player.carDef.defaultColor;
+
+      if (isRain && !player.airborne && speedNorm > 0.18) {
+        this.drawRainSpray(bikeX, bikeY, pScale, speedNorm, true);
+      }
+
+      if (player.drifting && !player.airborne) {
+        for (let puff = 0; puff < 3; puff++) {
+          const sx = bikeX + (Math.random() - 0.5) * 14;
+          const sy = bikeY - pScale * (0.08 + puff * 0.15);
+          const r = pScale * (0.36 + puff * 0.22);
+          const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
+          sg.addColorStop(0, isNight ? 'rgba(180, 195, 215, 0.30)' : 'rgba(236, 240, 246, 0.44)');
+          sg.addColorStop(1, 'rgba(226, 232, 240, 0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      this.drawBikeGroundShadow(bikeX, gShadowY, pScale * Math.max(0.45, 1 - airH * 0.08), isBraking && airH < 0.2, false, (isRain || isNight) && airH < 0.2);
+      if (this.bike3d.available) {
+        const bikeState: BikeRenderState = {
+          x: player.x,
+          y: playerY,
+          z: player.z,
+          heading: player.heading,
+          lean: player.leanVisual || 0,
+          pitch: player.pitchVisual || 0,
+          steer: player.steerVisual || 0,
+          wheelSpin: player.wheelSpin || 0,
+          colorHex: pColor,
+          wheelStyle: player.wheels || '5spoke',
+          kitStyle: player.spoiler || 'street',
+          braking: isBraking,
+          nitroActive: isBoosted,
+          isGhost: false,
+          isNight,
+          isRain,
+          isSunset
+        };
+        this.bike3d.renderBikeInRace(this.world3d.camera, ctx, W, H, bikeState, nowSec);
+      } else {
+        this.drawDirtBikeFallback(bikeX, bikeY, pScale, pColor, false, isBraking, isBoosted, '');
       }
     } else {
-      const pProj = this.world3d.projectWorldPoint(player.x, 0, player.z);
+      const pProj = this.world3d.projectWorldPoint(player.x, playerY, player.z);
+      const pgProj = this.world3d.projectWorldPoint(player.x, playerGroundY, player.z);
+      const airH = Math.max(0, playerY - playerGroundY);
       const carX = clamp(pProj.sx, W * 0.35, W * 0.65) + (params.keys.left ? -10 : params.keys.right ? 10 : 0);
-      const carY = clamp(pProj.sy, H * 0.84, H * 0.925) + bounce;
-      const pScale = clamp(pProj.scalePxPerMeter || (H * 0.175), H * 0.12, H * 0.25);
+      const airScreenLift = clamp(pgProj.sy - pProj.sy, 0, H * 0.32);
+      const groundCarY = clamp(pgProj.sy, H * (isPortrait ? 0.72 : 0.84), H * (isPortrait ? 0.81 : 0.925));
+      const carY = (player.airborne ? groundCarY - airScreenLift : clamp(pProj.sy, H * (isPortrait ? 0.72 : 0.84), H * (isPortrait ? 0.81 : 0.925)) + bounce);
+      const baseScale = Math.min(H, W * 1.28);
+      const pScale = clamp(pProj.scalePxPerMeter || (baseScale * 0.175), baseScale * 0.12, baseScale * 0.25);
       const isBraking = params.keys.brake || params.keys.drift;
       const pColor = player.colorHex || player.carDef.defaultColor;
       const pClass = getCarClassFromBodyType(player.carDef?.bodyType);
 
-      // Rain water-spray rooster tails kicked up behind rear tires
-      if (isRain && speedNorm > 0.18) {
+      // Rain water-spray rooster tails kicked up behind rear tires (only when on track)
+      if (isRain && !player.airborne && speedNorm > 0.18) {
         this.drawRainSpray(carX, carY, pScale, speedNorm);
       }
 
       // Billowing multi-puff tire smoke behind rear wheels when drifting
-      if (player.drifting) {
+      if (player.drifting && !player.airborne) {
         for (const side of [-1, 1]) {
           for (let puff = 0; puff < 2; puff++) {
             const sx = carX + side * pScale * (0.85 + puff * 0.22) + (Math.random() - 0.5) * 8;
@@ -1787,12 +2429,13 @@ export class RealLifeRenderer {
         isBoosted,
         '',
         steerRoll,
-        bounce,
+        player.airborne ? 0 : bounce,
         player.spoiler || 'street',
         player.wheels || '5spoke',
-        isRain || isNight,
+        (isRain || isNight) && airH < 0.2,
         pClass,
-        weather
+        weather,
+        airScreenLift
       );
     }
 
@@ -1815,20 +2458,248 @@ export class RealLifeRenderer {
     }
   }
 
-  private drawRainSpray(cx: number, baseY: number, scale: number, intensity: number) {
+  private drawBikeGroundShadow(cx: number, baseY: number, scale: number, braking: boolean, isGhost: boolean, wetAsphalt: boolean) {
+    if (isGhost || scale < 4) return;
     const ctx = this.ctx;
     ctx.save();
+    const shW = Math.max(10, scale * 0.62);
+    const shH = Math.max(3, scale * 0.22);
+    const outer = ctx.createRadialGradient(cx, baseY, shW * 0.1, cx, baseY, shW);
+    outer.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+    outer.addColorStop(0.6, 'rgba(0, 0, 0, 0.32)');
+    outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = outer;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY, shW, shH, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (braking || wetAsphalt) {
+      const alpha = braking ? (wetAsphalt ? 0.45 : 0.22) : 0.14;
+      const rg = ctx.createRadialGradient(cx, baseY + shH * 0.3, 1, cx, baseY + shH * 0.3, shW * 0.75);
+      rg.addColorStop(0, `rgba(255, 38, 48, ${alpha})`);
+      rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + shH * 0.3, shW * 0.75, shH * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawDirtBikeFallback(
+    cx: number,
+    baseY: number,
+    scale: number,
+    colorHex: string,
+    isGhost: boolean,
+    braking: boolean,
+    nitroActive: boolean,
+    tag: string
+  ) {
+    const ctx = this.ctx;
+    const h = clamp(scale * 1.65, 16, 360);
+    const w = h * 0.44;
+    ctx.save();
+    ctx.translate(cx, baseY);
+    if (isGhost) ctx.globalAlpha = 0.55;
+    // Rear tire
+    ctx.fillStyle = isGhost ? '#22d3ee' : '#18181b';
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.14, -h * 0.46, w * 0.28, h * 0.46, 4);
+    ctx.fill();
+    // Fender + body + rider silhouette
+    ctx.fillStyle = isGhost ? '#06b6d4' : colorHex;
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.28, -h * 0.72, w * 0.56, h * 0.32, 6);
+    ctx.fill();
+    // Rider jersey + helmet
+    ctx.fillStyle = isGhost ? '#67e8f9' : '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.38, -h * 0.92, w * 0.76, h * 0.30, 8);
+    ctx.fill();
+    ctx.fillStyle = isGhost ? '#a5f3fc' : colorHex;
+    ctx.beginPath();
+    ctx.arc(0, -h * 0.98, w * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    if (braking && !isGhost) {
+      ctx.fillStyle = '#ff2a55';
+      ctx.fillRect(-w * 0.16, -h * 0.55, w * 0.32, h * 0.05);
+    }
+    if (nitroActive && !isGhost) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(w * 0.22, -h * 0.42, w * 0.10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (tag) {
+      ctx.fillStyle = 'rgba(8, 10, 16, 0.78)';
+      ctx.fillRect(-44, -h - 24, 88, 18);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag.slice(0, 14), 0, -h - 15);
+    }
+    ctx.restore();
+  }
+
+  private drawBikeHandlebarPOV(
+    W: number,
+    H: number,
+    player: any,
+    keys: { brake: boolean; drift: boolean; left: boolean; right: boolean },
+    isNight: boolean,
+    isSunset: boolean,
+    isRain: boolean,
+    _nowSec: number,
+    bounce: number
+  ) {
+    const ctx = this.ctx;
+    const color = player.colorHex || player.carDef?.defaultColor || '#22c55e';
+    const kit = player.spoiler || 'street';
+    const wheelStyle = player.wheels || '5spoke';
+    const lean = player.leanVisual || 0;
+    const steer = player.steerVisual || 0;
+    const barW = Math.min(W * 0.88, H * 1.48);
+    const pivX = W * 0.5;
+    const pivY = H * 0.86 + bounce;
+
+    // Subtle MX helmet goggles tint rim around outer edges
+    const rim = ctx.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.36, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
+    rim.addColorStop(0, 'rgba(0,0,0,0)');
+    rim.addColorStop(0.75, isNight ? 'rgba(6, 12, 24, 0.16)' : isSunset ? 'rgba(255, 165, 95, 0.08)' : isRain ? 'rgba(148, 163, 184, 0.08)' : 'rgba(0,0,0,0)');
+    rim.addColorStop(1, 'rgba(5, 7, 11, 0.72)');
+    ctx.fillStyle = rim;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(pivX, pivY);
+    ctx.rotate(lean * 0.36 + steer * 0.14);
+
+    // 1. Baja Rally Windscreen (when 'ducktail' rally kit selected)
+    if (kit === 'ducktail') {
+      const wsG = ctx.createLinearGradient(0, -H * 0.34, 0, -H * 0.08);
+      wsG.addColorStop(0, 'rgba(186, 230, 253, 0.20)');
+      wsG.addColorStop(1, 'rgba(15, 23, 42, 0.45)');
+      ctx.fillStyle = wsG;
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.42)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-barW * 0.16, -H * 0.33, barW * 0.32, H * 0.24, 18);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 2. High Front MX Fender peeking ahead below bars
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-barW * 0.075, -H * 0.03);
+    ctx.lineTo(-barW * 0.045, -H * 0.145);
+    ctx.lineTo(barW * 0.045, -H * 0.145);
+    ctx.lineTo(barW * 0.075, -H * 0.03);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(-barW * 0.015, -H * 0.14, barW * 0.03, H * 0.10);
+
+    // 3. Wrap-Around Handguards (on 'gt' and 'ducktail' kits)
+    if (kit === 'gt' || kit === 'ducktail') {
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(side === -1 ? -barW * 0.46 : barW * 0.28, -H * 0.065, barW * 0.18, H * 0.075, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+    }
+
+    // 4. Forged Fork Caps & CNC Triple Clamp
+    const forkCol = wheelStyle === 'mesh' ? '#f59e0b' : wheelStyle === 'deep' ? '#ef4444' : wheelStyle === 'aero' ? '#334155' : '#94a3b8';
+    ctx.fillStyle = '#181c24';
+    ctx.beginPath();
+    ctx.roundRect(-barW * 0.15, -H * 0.045, barW * 0.30, H * 0.11, 10);
+    ctx.fill();
     for (const side of [-1, 1]) {
+      ctx.fillStyle = forkCol;
+      ctx.beginPath();
+      ctx.arc(side * barW * 0.105, -H * 0.005, H * 0.032, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Compact Digital MX Lap/Gear Display above Triple Clamp
+    ctx.fillStyle = '#090d14';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-barW * 0.065, -H * 0.095, barW * 0.13, H * 0.065, 6);
+    ctx.fill();
+    ctx.stroke();
+    const mph = Math.round(Math.abs(player.speed || 0) * 2.55);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = `800 ${Math.max(12, Math.round(H * 0.028))}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${mph}`, 0, -H * 0.062);
+
+    // 6. Tapered Pro-Taper MX Handlebar Tube
+    const barGrad = ctx.createLinearGradient(0, -H * 0.02, 0, H * 0.045);
+    barGrad.addColorStop(0, '#cbd5e1');
+    barGrad.addColorStop(0.5, '#475569');
+    barGrad.addColorStop(1, '#1e293b');
+    ctx.strokeStyle = barGrad;
+    ctx.lineWidth = Math.max(14, H * 0.028);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-barW * 0.45, H * 0.015);
+    ctx.lineTo(-barW * 0.16, -H * 0.018);
+    ctx.lineTo(barW * 0.16, -H * 0.018);
+    ctx.lineTo(barW * 0.45, H * 0.015);
+    ctx.stroke();
+
+    // Color-matched MX Crossbar Pad
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#090b10';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-barW * 0.085, -H * 0.036, barW * 0.17, H * 0.048, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brake / Clutch Levers + Rubber Waffle Grips
+    for (const side of [-1, 1]) {
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(side * barW * 0.25, -H * 0.008);
+      ctx.quadraticCurveTo(side * barW * 0.34, -H * 0.032, side * barW * 0.42, (keys.brake && side === 1) ? -H * 0.008 : -H * 0.025);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(side === -1 ? -barW * 0.46 : barW * 0.30, -H * 0.016, barW * 0.16, H * 0.056, 8);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  private drawRainSpray(cx: number, baseY: number, scale: number, intensity: number, singleCenter = false) {
+    const ctx = this.ctx;
+    ctx.save();
+    const sides = singleCenter ? [0] : [-1, 1];
+    for (const side of sides) {
       const sx = cx + side * scale * 0.88;
       const sy = baseY - scale * 0.14;
-      const r = scale * (0.55 + intensity * 0.52);
+      const r = scale * (singleCenter ? 0.45 + intensity * 0.42 : 0.55 + intensity * 0.52);
       const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
-      sg.addColorStop(0, `rgba(203, 218, 236, ${0.26 * intensity})`);
-      sg.addColorStop(0.55, `rgba(148, 168, 192, ${0.12 * intensity})`);
+      sg.addColorStop(0, `rgba(203, 218, 236, ${0.28 * intensity})`);
+      sg.addColorStop(0.55, `rgba(148, 168, 192, ${0.13 * intensity})`);
       sg.addColorStop(1, 'rgba(148, 168, 192, 0)');
       ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.ellipse(sx, sy - r * 0.18, r * 0.75, r * 1.05, side * 0.18, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy - r * 0.18, r * 0.72, r * 1.15, side * 0.18, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -1897,7 +2768,8 @@ export class RealLifeRenderer {
     _wheelStyle = '5spoke',
     wetAsphalt = false,
     carClass: CarClassKey = 'gt',
-    weather = 'sunny'
+    weather = 'sunny',
+    airGapPx = 0
   ) {
     const ctx = this.ctx;
     const sprite = this.getCarSprite('chase', colorHex, isGhost, carClass, weather);
@@ -1907,12 +2779,27 @@ export class RealLifeRenderer {
     const carH = carW * aspect;
     if (carW < 8) return;
 
+    // Grounded contact shadow drawn separately underneath so airborne vehicles float cleanly above their shadow
+    if (!isGhost && airGapPx > 4) {
+      const shrink = clamp(1 - airGapPx * 0.0025, 0.52, 1);
+      const alphaScale = clamp(1 - airGapPx * 0.003, 0.35, 1);
+      const gShY = baseY + bouncePx + airGapPx;
+      const gSh = ctx.createRadialGradient(cx, gShY - carH * 0.02, carW * 0.06, cx, gShY - carH * 0.02, carW * 0.62 * shrink);
+      gSh.addColorStop(0, `rgba(0, 0, 0, ${0.72 * alphaScale})`);
+      gSh.addColorStop(0.55, `rgba(0, 0, 0, ${0.34 * alphaScale})`);
+      gSh.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = gSh;
+      ctx.beginPath();
+      ctx.ellipse(cx, gShY - carH * 0.02, carW * 0.56 * shrink, carH * 0.15 * shrink, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.save();
     ctx.translate(cx, baseY + bouncePx);
     if (rollRad) ctx.rotate(rollRad);
 
     // 1. Live mirrored wet-asphalt reflection beneath car in Rain / Night / Studio
-    if (!isGhost && wetAsphalt && sprite && carW > 36) {
+    if (!isGhost && wetAsphalt && airGapPx <= 4 && sprite && carW > 36) {
       ctx.save();
       ctx.translate(0, -carH * 0.01);
       ctx.scale(1, -0.34);
@@ -1922,7 +2809,7 @@ export class RealLifeRenderer {
     }
 
     // 2. Multi-layered Ambient Occlusion Contact Shadow grounded directly under tires & chassis
-    if (!isGhost) {
+    if (!isGhost && airGapPx <= 4) {
       const outerSh = ctx.createRadialGradient(0, -carH * 0.02, carW * 0.08, 0, -carH * 0.02, carW * 0.62);
       outerSh.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
       outerSh.addColorStop(0.55, 'rgba(0, 0, 0, 0.42)');
@@ -2075,7 +2962,7 @@ export class RealLifeRenderer {
       player: any;
       cars: any[];
       remotes: Map<string, any>;
-      ghostCar: { x: number; z: number; h: number; color: string } | null;
+      ghostCar: { x: number; y?: number; z: number; h: number; color: string } | null;
       smokeData: any[];
       isPhoto: boolean;
       orbitDist: number;
@@ -2096,9 +2983,10 @@ export class RealLifeRenderer {
     const bgImg = this.rawImages[bgKey] || null;
 
     // Position real 3D camera high above & slightly behind player for true cinematic helicopter/drone perspective
-    const altitude = params.isPhoto
+    const playerY = Number(player.y || 0);
+    const altitude = playerY + (params.isPhoto
       ? clamp(params.orbitDist * 5.2, 26, 84)
-      : clamp(42 + Math.abs(player.speed || 0) * 0.22, 42, 62);
+      : clamp(42 + Math.abs(player.speed || 0) * 0.22, 42, 62));
     const fx = Math.sin(player.heading);
     const fz = Math.cos(player.heading);
     const camX = player.x - fx * 18;
@@ -2106,15 +2994,18 @@ export class RealLifeRenderer {
     const lookX = player.x + fx * 12;
     const lookZ = player.z + fz * 12;
 
+    const playerIsBike = player.carDef?.bodyType === 'dirtbike';
     if (this.world3d.available) {
       this.world3d.ensureTrackBuilt(track, bgImg);
       this.world3d.renderWorld(
         track,
-        { camX, camY: altitude, camZ, lookX, lookY: 0, lookZ, fovDeg: 50, rollRad: 0 },
+        { camX, camY: altitude, camZ, lookX, lookY: playerY, lookZ, fovDeg: 50, rollRad: 0 },
         player.x,
+        playerY,
         player.z,
         player.heading,
-        nowSec
+        nowSec,
+        playerIsBike
       );
       ctx.drawImage(this.world3d.renderer.domElement, 0, 0, W, H);
     }
@@ -2133,20 +3024,75 @@ export class RealLifeRenderer {
       ctx.fill();
     }
 
-    const drawTopCar = (
+    const drawTopVehicle = (
       x: number,
+      y: number,
       z: number,
       heading: number,
       color: string,
       isGhost: boolean,
       braking: boolean,
       nitro: boolean,
-      tag: string
+      tag: string,
+      isBike: boolean,
+      lean = 0,
+      pitch = 0,
+      steer = 0,
+      wheelSpin = 0,
+      wheels = '5spoke',
+      spoiler = 'street'
     ) => {
-      const proj = this.world3d.projectWorldPoint(x, 0.25, z);
+      const proj = this.world3d.projectWorldPoint(x, y + 0.25, z);
       if (!proj.visible || proj.sx < -100 || proj.sx > W + 100 || proj.sy < -100 || proj.sy > H + 100) return;
-      const sp = this.getCarSprite('top', color, isGhost, 'gt', track.weather);
       const pxPerM = proj.scalePxPerMeter;
+
+      if (isBike) {
+        this.drawBikeGroundShadow(proj.sx, proj.sy, pxPerM, braking, isGhost, isNight || track.isRain);
+        if (this.bike3d.available) {
+          this.bike3d.renderBikeInRace(
+            this.world3d.camera,
+            ctx,
+            W,
+            H,
+            {
+              x,
+              y,
+              z,
+              heading,
+              lean,
+              pitch,
+              steer,
+              wheelSpin,
+              colorHex: color,
+              wheelStyle: wheels,
+              kitStyle: spoiler,
+              braking,
+              nitroActive: nitro,
+              isGhost,
+              isNight,
+              isRain: track.isRain,
+              isSunset: track.weather === 'sunset'
+            },
+            nowSec
+          );
+        } else {
+          this.drawDirtBikeFallback(proj.sx, proj.sy, pxPerM, color, isGhost, braking, nitro, '');
+        }
+        if (tag) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(8,9,12,0.8)';
+          ctx.fillRect(proj.sx - 40, proj.sy - pxPerM * 1.9 - 18, 80, 18);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 11px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tag.slice(0, 12), proj.sx, proj.sy - pxPerM * 1.9 - 9);
+          ctx.restore();
+        }
+        return;
+      }
+
+      const sp = this.getCarSprite('top', color, isGhost, 'gt', track.weather);
       const wPx = clamp(2.55 * pxPerM, 10, 96);
       const hPx = clamp(4.9 * pxPerM, 18, 185);
       const relHeading = -(heading - player.heading);
@@ -2210,33 +3156,87 @@ export class RealLifeRenderer {
       }
     };
 
-    if (ghostCar) drawTopCar(ghostCar.x, ghostCar.z, ghostCar.h, '#06b6d4', true, false, false, '');
+    if (ghostCar) {
+      const gSurf = sampleTrackSurface(track, ghostCar.x, ghostCar.z);
+      drawTopVehicle(
+        ghostCar.x,
+        typeof ghostCar.y === 'number' ? ghostCar.y : gSurf.surfaceY,
+        ghostCar.z,
+        ghostCar.h,
+        '#06b6d4',
+        true,
+        false,
+        false,
+        '',
+        playerIsBike,
+        0,
+        0,
+        0,
+        nowSec * 14,
+        player.wheels || '5spoke',
+        player.spoiler || 'street'
+      );
+    }
     cars.forEach((c) => {
       if (c !== player) {
-        drawTopCar(
+        drawTopVehicle(
           c.x,
+          Number(c.y || 0),
           c.z,
           c.heading,
           c.colorHex || c.carDef.defaultColor,
           false,
           !!c.braking,
           !!(c.nitroActive || (c.boostPadTimer || 0) > 0),
-          ''
+          '',
+          c.carDef?.bodyType === 'dirtbike',
+          c.leanVisual || 0,
+          c.pitchVisual || 0,
+          c.steerVisual || 0,
+          c.wheelSpin || 0,
+          c.wheels || '5spoke',
+          c.spoiler || 'street'
         );
       }
     });
     remotes.forEach((r) => {
-      drawTopCar(r.x, r.z, r.heading, r.colorHex || r.carDef.defaultColor, false, !!r.braking, !!r.nitroActive, r.name);
+      const rSurf = sampleTrackSurface(track, r.x, r.z, r.trackIdx ?? -1);
+      drawTopVehicle(
+        r.x,
+        Number(r.y ?? rSurf.surfaceY),
+        r.z,
+        r.heading,
+        r.colorHex || r.carDef.defaultColor,
+        false,
+        !!r.braking,
+        !!r.nitroActive,
+        r.name,
+        r.carDef?.bodyType === 'dirtbike',
+        clamp((r.targetSteer || 0) * 0.42, -0.5, 0.5),
+        r.nitroActive ? 0.14 : r.braking ? -0.10 : 0,
+        r.steerVisual || 0,
+        nowSec * Math.max(8, Math.abs(r.speed || 35) * 0.9),
+        r.wheels || '5spoke',
+        r.spoiler || 'street'
+      );
     });
-    drawTopCar(
+    drawTopVehicle(
       player.x,
+      playerY,
       player.z,
       player.heading,
       player.colorHex || player.carDef.defaultColor,
       false,
       params.keys.brake || params.keys.drift,
       Boolean(player.nitroActive || (player.boostPadTimer || 0) > 0),
-      ''
+      '',
+      playerIsBike,
+      player.leanVisual || 0,
+      player.pitchVisual || 0,
+      player.steerVisual || 0,
+      player.wheelSpin || 0,
+      player.wheels || '5spoke',
+      player.spoiler || 'street'
     );
   }
 }
